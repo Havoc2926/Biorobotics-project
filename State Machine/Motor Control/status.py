@@ -1,11 +1,10 @@
 # Import modules/classes
 from machine import Pin
-from pyb import LED
-from pyb import Switch
-from biorobotics import AnalogIn
-from biorobotics import SerialPC
+from pyb import LED, Switch
+from biorobotics import AnalogIn, Encoder, SerialPC
 from motor import Motor
-from controller import Controller
+from controller import PIDController, Controller
+# from main import ticker_frequency
 
 # State attributes, used in state_machine.py to create state_action library (in __init__())
 class States(object):
@@ -32,13 +31,15 @@ class Status(object):
         self.potmeter = AnalogIn(Pins.POTMETER_1)   # Define potmeter pin using Pins class attributes
         self.potmeter_state = 0                     # Initial potmeter state = 0
 
-
+        self.encoder = Encoder(Pins.ENCODER_LEADING,Pins.ENCODER_FALLING)
+        
         self.serial = SerialPC(1)                   # Initialize serial printing
 
 
         # Initialize motor and controller
         self.motor = Motor(pin_direction=Pins.DIRECTION,pin_pwm=Pins.MOTORPWM,pwm_frequency=100)
-        self.controller = Controller(gain=1)
+        self.controller = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.05,d_gain=0.1)
+
         return
     
     # Update sensor function, executed every time step
@@ -55,4 +56,7 @@ class Pins(object):
     BLUESWITCH = "C13"          # Blue switch
     MOTORPWM = "D5"             # Motor PWM
     DIRECTION = "D4"            # Motor direction
+    ENCODER_LEADING = "D11"     # Encoder leading pin
+    ENCODER_FALLING = "D12"     # Encoder falling pin
 
+    ticker_frequency = 100

@@ -77,11 +77,16 @@ class Reading(StateActionBase):
         self.status.motor.step(0,0)             # Set motor PWM and direction to 0
         
 
-        print(self.status.potmeter_state)       # Print potmeter state/value to terminal
+        # print(self.status.potmeter_state)       # Print potmeter state/value to terminal
 
         # Print potmeter state/value to serial (PuTTy or Tera Term)
-        self.status.serial.set(0,self.status.potmeter_state)
-        self.status.serial.send()
+        gstring = (f"State: Reading  |   Desired value: {self.status.potmeter_state:.4f}  |  Real value: {self.status.encoder.counter()/64:.4f}")
+        print(gstring)
+        # self.status.serial.set(0,gstring)
+        # self.status.serial.send()
+
+
+
 
         return
     
@@ -110,12 +115,18 @@ class Moving(StateActionBase):
 
     # Run action
     def run(self):
+
+        encoder_turns = (self.status.encoder.counter() / 64 / 131.25)
+        error = self.status.potmeter_state - encoder_turns
+
+
         # Obtain motor direction and motor PWM from controller output. Controller input is the state/value of the potmeter
-        self.motor_direction, self.motor_pwm = self.status.controller.step(self.status.potmeter_state)
+        self.motor_direction, self.motor_pwm = self.status.controller.step(error)
 
         # Print PWM to serial (PuTTy or Tera Term)
-        self.status.serial.set(0,self.motor_pwm)
-        self.status.serial.send()
+        gstring = (f"State: Moving  |   Input PWM: {self.motor_pwm:.4f} |   Controller error: {error:.4f}   |   Desired value: {self.status.potmeter_state:.4f}  |  Real value: {encoder_turns:.4f}")
+        print(gstring)
+       
         
         # Set the motor direction and motor PWM to controller output
         self.status.motor.step(self.motor_direction,self.motor_pwm)
