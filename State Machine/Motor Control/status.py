@@ -33,7 +33,7 @@ class Status(object):
 
         self.encoder = Encoder(Pins.ENCODER_LEADING,Pins.ENCODER_FALLING)
         
-        self.serial = SerialPC(1)                   # Initialize serial printing
+        self.serial = SerialPC(3)                   # Initialize serial printing
 
 
         # Initialize motor and controller
@@ -53,7 +53,7 @@ class Status(object):
 # Pins class: Defines all relevant pin names for connections on the board
 class Pins(object):
     POTMETER_1 = "A0"           # Potmeter
-    BLUESWITCH = "C13"          # Blue switch
+    BLUESWITCH = "C13"           # Blue switch
     MOTORPWM = "D5"             # Motor PWM
     DIRECTION = "D4"            # Motor direction
     ENCODER_LEADING = "D11"     # Encoder leading pin
