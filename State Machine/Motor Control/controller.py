@@ -14,31 +14,39 @@ class Controller(object):
     
 
 class PIDController(object):
+    # Initialize
     def __init__(self,t_step,p_gain,i_gain,d_gain):
         
-        self.t_step = t_step
+        self.t_step = t_step                # Time step (1/ticker_frequency)
 
-        self.p_gain = p_gain
-        self.i_gain = i_gain
-        self.d_gain = d_gain
+        self.p_gain = p_gain                # Proportional gain constant
+        self.i_gain = i_gain                # Integral gain constant
+        self.d_gain = d_gain                # Derivative gain constant
+        
+        # Define starting values for integral and previous error (both 0)
         self.integral = 0
         self.prev_error = 0
-
         return
     
+    # Step function
     def step(self, error):
-        # PID terms
+        # Proportional part of PID
         P = self.p_gain * error
 
+        # Integral part of PID
         if self.t_step > 0:
             self.integral += error * self.t_step
         I = self.i_gain * self.integral
 
+        # Derovatove Part of PID
         derivative = (error - self.prev_error) / self.t_step if self.t_step > 0 else 0
         D = self.d_gain * derivative
 
-        # Total control signal
+
+        # Total control signal (sum of PID values)
         self.control_signal = P + I + D
+
+        # Save current error as previous error for next iteration of step function
         self.prev_error = error
 
         # Determine direction from sign of control signal
@@ -47,7 +55,7 @@ class PIDController(object):
         else:
             direction = 1
 
-        # PWM is magnitude, clamped between 0 and 1
+        # PWM is the magnitude of control signal capped between 0 and 1
         pwm = min(abs(self.control_signal), 1)
 
         return direction, pwm

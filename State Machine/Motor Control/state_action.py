@@ -82,6 +82,8 @@ class Reading(StateActionBase):
         # Print potmeter state/value to serial (PuTTy or Tera Term)
         gstring = (f"State: Reading  |   Desired value: {self.status.potmeter_state:.4f}  |  Real value: {encoder_turns:.4f}")
         print(gstring)
+
+        # Plot Desired value | Real value | Error in uscope
         self.status.serial.set(0,self.status.potmeter_state)
         self.status.serial.set(1,encoder_turns)
         self.status.serial.set(2,self.status.potmeter_state - encoder_turns)
@@ -134,6 +136,7 @@ class Moving(StateActionBase):
         # Set the motor direction and motor PWM to controller output
         self.status.motor.step(self.motor_direction,self.motor_pwm)
 
+        # Plot Desired value | Real value | Error in uscope
         self.status.serial.set(0,self.status.potmeter_state)
         self.status.serial.set(1,encoder_turns)
         self.status.serial.set(2,self.status.potmeter_state - encoder_turns)

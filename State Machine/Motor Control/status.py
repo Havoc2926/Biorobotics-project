@@ -31,14 +31,14 @@ class Status(object):
         self.potmeter = AnalogIn(Pins.POTMETER_1)   # Define potmeter pin using Pins class attributes
         self.potmeter_state = 0                     # Initial potmeter state = 0
 
-        self.encoder = Encoder(Pins.ENCODER_LEADING,Pins.ENCODER_FALLING)
+        self.encoder = Encoder(Pins.ENCODER_LEADING,Pins.ENCODER_FALLING)   # Define encoder counter using Pins class attributes
         
         self.serial = SerialPC(3)                   # Initialize serial printing
 
 
         # Initialize motor and controller
         self.motor = Motor(pin_direction=Pins.DIRECTION,pin_pwm=Pins.MOTORPWM,pwm_frequency=100)
-        self.controller = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.05,d_gain=0.1)
+        self.controller = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.1,d_gain=0.1)
 
         return
     
@@ -53,7 +53,7 @@ class Status(object):
 # Pins class: Defines all relevant pin names for connections on the board
 class Pins(object):
     POTMETER_1 = "A0"           # Potmeter
-    BLUESWITCH = "C13"           # Blue switch
+    BLUESWITCH = "C13"          # Blue switch
     MOTORPWM = "D5"             # Motor PWM
     DIRECTION = "D4"            # Motor direction
     ENCODER_LEADING = "D11"     # Encoder leading pin
