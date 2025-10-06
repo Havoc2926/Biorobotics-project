@@ -163,9 +163,9 @@ class Moving(StateActionBase):
         # Plot Desired value | Real value | Error in uscope
         self.status.serial.set(0,self.status.emg_1_state)
         self.status.serial.set(1,encoder_turns_1)
-        self.status.serial.set(2,self.status.emg_2_state - encoder_turns_1)
+        self.status.serial.set(2,self.status.emg_1_state - encoder_turns_1)
 
-        self.status.serial.set(3, self.status.emg_1_state)
+        self.status.serial.set(3, self.status.emg_2_state)
         self.status.serial.set(4, encoder_turns_2)
         self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
         self.status.serial.send()
