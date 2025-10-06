@@ -34,7 +34,7 @@ emg_neg = AnalogIn('A1')
 pc = SerialPC(6)
 
 # Envelope threshold for detection
-enveloppeThreshold = 0.15
+enveloppeThreshold = 0.30
 
 
 # Debug string buffer
