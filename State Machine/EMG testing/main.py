@@ -41,10 +41,10 @@ enveloppeThreshold = 0.20
 debugString = ""
 
 maxEnveloppe = 0
-
+counter = 0
 def loop():
-    global debugString, maxEnveloppe
-    
+    global debugString, maxEnveloppe, counter
+    counter = counter + 1
     # 1️⃣ Differential signal
     EMGdiff = emg_pos.read() - emg_neg.read()
 
@@ -63,6 +63,10 @@ def loop():
     # 4️⃣ Low-pass filter (envelope)
     enveloppe = LP_5.filter(rectified)
 
+    if counter > 3000:
+        counter = 0
+        maxEnveloppe = 0
+        
     if enveloppe > maxEnveloppe:
         maxEnveloppe = enveloppe
     
