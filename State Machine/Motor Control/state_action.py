@@ -45,7 +45,8 @@ class Waiting(StateActionBase):
     # Run action
     def run(self):
         # PWM = 0
-        self.status.motor.step(0,0)             # Set motor PWM and direction to 0 
+        self.status.motor_1.step(0,0)             # Set motor PWM and direction to 0
+        self.status.motor_2.step(0,0)             # Set motor PWM and direction to 0
         return
     
     # Guard action
@@ -74,19 +75,29 @@ class Reading(StateActionBase):
     # Run action
     def run(self):
         
-        self.status.motor.step(0,0)             # Set motor PWM and direction to 0
-        encoder_turns = (self.status.encoder.counter() / 64 / 131.25)
+        self.status.motor_1.step(0,0)             # Set motor PWM and direction to 0
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+
+        self.status.motor_2.step(0,0)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
         # print(self.status.potmeter_state)       # Print potmeter state/value to terminal
 
         # Print potmeter state/value to serial (PuTTy or Tera Term)
-        gstring = (f"State: Reading  |   Desired value: {self.status.potmeter_state:.4f}  |  Real value: {encoder_turns:.4f}")
+        gstring = (f"State: Reading  |   Desired value 1: {self.status.potmeter_state_1:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+        fstring = (
+            f"State: Reading  |   Desired value 2: {self.status.potmeter_state_2:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
+        print(fstring)
 
         # Plot Desired value | Real value | Error in uscope
-        self.status.serial.set(0,self.status.potmeter_state)
-        self.status.serial.set(1,encoder_turns)
-        self.status.serial.set(2,self.status.potmeter_state - encoder_turns)
+        self.status.serial.set(0,self.status.potmeter_state_1)
+        self.status.serial.set(1,encoder_turns_1)
+        self.status.serial.set(2,self.status.potmeter_state_1 - encoder_turns_1)
+
+        self.status.serial.set(3, self.status.potmeter_state_2)
+        self.status.serial.set(4, encoder_turns_2)
+        self.status.serial.set(5, self.status.potmeter_state_2 - encoder_turns_2)
         self.status.serial.send()
 
 
@@ -121,25 +132,42 @@ class Moving(StateActionBase):
     # Run action
     def run(self):
 
-        encoder_turns = (self.status.encoder.counter() / 64 / 131.25)
-        error = self.status.potmeter_state - encoder_turns
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+        error_1 = self.status.potmeter_state_1 - encoder_turns_1
+
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        error_2 = self.status.potmeter_state_2 - encoder_turns_2
 
 
         # Obtain motor direction and motor PWM from controller output. Controller input is the state/value of the potmeter
-        self.motor_direction, self.motor_pwm = self.status.controller.step(error)
+        self.motor_direction_1, self.motor_pwm_1 = self.status.controller_1.step(error_1)
+        self.motor_direction_2, self.motor_pwm_2 = self.status.controller_2.step(error_2)
+
+        if self.motor_direction_2 == 0:
+            self.motor_direction_2 = 1
+        else:
+            self.motor_direction_2 = 0
 
         # Print PWM to serial (PuTTy or Tera Term)
-        gstring = (f"State: Moving  |   Input PWM: {self.motor_pwm:.4f} |   Controller error: {error:.4f}   |   Desired value: {self.status.potmeter_state:.4f}  |  Real value: {encoder_turns:.4f}")
+        gstring = (f"State: Moving  |   Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.potmeter_state_1:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+        fstring = (
+            f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.potmeter_state_2:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
-       
+        print(fstring)
+
         
         # Set the motor direction and motor PWM to controller output
-        self.status.motor.step(self.motor_direction,self.motor_pwm)
+        self.status.motor_1.step(self.motor_direction_1,self.motor_pwm_1)
+        self.status.motor_2.step(self.motor_direction_2,self.motor_pwm_2)
 
         # Plot Desired value | Real value | Error in uscope
-        self.status.serial.set(0,self.status.potmeter_state)
-        self.status.serial.set(1,encoder_turns)
-        self.status.serial.set(2,self.status.potmeter_state - encoder_turns)
+        self.status.serial.set(0,self.status.potmeter_state_1)
+        self.status.serial.set(1,encoder_turns_1)
+        self.status.serial.set(2,self.status.potmeter_state_1 - encoder_turns_1)
+
+        self.status.serial.set(3, self.status.potmeter_state_2)
+        self.status.serial.set(4, encoder_turns_2)
+        self.status.serial.set(5, self.status.potmeter_state_2 - encoder_turns_2)
         self.status.serial.send()
 
         return

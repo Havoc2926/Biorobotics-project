@@ -28,24 +28,31 @@ class Status(object):
         
         self.blue_switch = Pin(Pins.BLUESWITCH)     # Define blue switch pin using Pins class attributes
 
-        self.potmeter = AnalogIn(Pins.POTMETER_1)   # Define potmeter pin using Pins class attributes
-        self.potmeter_state = 0                     # Initial potmeter state = 0
+        self.potmeter_1 = AnalogIn(Pins.POTMETER_1)   # Define potmeter pin using Pins class attributes
+        self.potmeter_2 = AnalogIn(Pins.POTMETER_2)
+        self.potmeter_state_1 = 0                     # Initial potmeter state = 0
+        self.potmeter_state_2 = 0
 
-        self.encoder = Encoder(Pins.ENCODER_LEADING,Pins.ENCODER_FALLING)   # Define encoder counter using Pins class attributes
+        self.encoder_1 = Encoder(Pins.ENCODER_LEADING_1,Pins.ENCODER_FALLING_1)   # Define encoder counter using Pins class attributes
+        self.encoder_2 = Encoder(Pins.ENCODER_LEADING_2,Pins.ENCODER_FALLING_2)
         
-        self.serial = SerialPC(3)                   # Initialize serial printing
+        self.serial = SerialPC(6)                   # Initialize serial printing
 
 
         # Initialize motor and controller
-        self.motor = Motor(pin_direction=Pins.DIRECTION,pin_pwm=Pins.MOTORPWM,pwm_frequency=100)
-        self.controller = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.1,d_gain=0.1)
+        self.motor_1 = Motor(pin_direction=Pins.DIRECTION_1,pin_pwm=Pins.MOTORPWM_1,pwm_frequency=100)
+        self.controller_1 = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.1,d_gain=0.1)
+
+        self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2,pin_pwm=Pins.MOTORPWM_2,pwm_frequency=100)
+        self.controller_2 = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.1,d_gain=0.1)
 
         return
     
     # Update sensor function, executed every time step
     def update_sensors(self):
         self.button_state = self.blue_switch.value()    # Button state (0/1)
-        self.potmeter_state = self.potmeter.read()      # Potmeter state (float between 0 and 1)
+        self.potmeter_state_1 = self.potmeter_1.read()      # Potmeter state (float between 0 and 1)
+        self.potmeter_state_2 = self.potmeter_2.read()
         return
 
 
@@ -53,10 +60,19 @@ class Status(object):
 # Pins class: Defines all relevant pin names for connections on the board
 class Pins(object):
     POTMETER_1 = "A0"           # Potmeter
+    POTMETER_2 = "A1"
     BLUESWITCH = "C13"          # Blue switch
-    MOTORPWM = "D5"             # Motor PWM
-    DIRECTION = "D4"            # Motor direction
-    ENCODER_LEADING = "D11"     # Encoder leading pin
-    ENCODER_FALLING = "D12"     # Encoder falling pin
+
+    #motor1
+    MOTORPWM_1 = "D5"             # Motor PWM
+    DIRECTION_1 = "D4"            # Motor direction
+    ENCODER_LEADING_1 = "D11"     # Encoder leading pin
+    ENCODER_FALLING_1 = "D12"     # Encoder falling pin
+
+    #motor2
+    MOTORPWM_2 = "D6"  # Motor PWM
+    DIRECTION_2 = "D7"  # Motor direction
+    ENCODER_LEADING_2 = "D0"  # Encoder leading pin
+    ENCODER_FALLING_2 = "D1"  # Encoder falling pin
 
     ticker_frequency = 100
