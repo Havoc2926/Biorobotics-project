@@ -40,10 +40,10 @@ enveloppeThreshold = 0.15
 # Debug string buffer
 debugString = ""
 
-def loop():
-    global debugString
+maxEnveloppe = 0
 
-    maxEnveloppe = 0
+def loop():
+    global debugString, maxEnveloppe
     
     # 1️⃣ Differential signal
     EMGdiff = emg_pos.read() - emg_neg.read()
