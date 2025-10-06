@@ -23,7 +23,7 @@ class biquad:
 # Filter coefficients
 # From BiQuadDesigner (Python biquad expects order: a1, a2, b0, b1, b2)
 HP_5 = biquad(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)  # High-pass 5 Hz
-LP_5 = biquad(-1.9112, 0.9150, 9.4469e-4, 0.0019, 9.4469e-4)  # Low-pass 5 Hz
+LP_5 = biquad(-1.9408, 0.9425, 4.2597e-4, 8.5194e-4, 4.2597e-4)  # Low-pass 5 Hz
 
 # Single differential EMG input (A0+, A1-)
 emg_pos = AnalogIn('A0')
@@ -34,7 +34,7 @@ emg_neg = AnalogIn('A1')
 pc = SerialPC(6)
 
 # Envelope threshold for detection
-enveloppeThreshold = 0.30
+enveloppeThreshold = 0.20
 
 
 # Debug string buffer
