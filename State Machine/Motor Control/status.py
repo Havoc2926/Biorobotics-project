@@ -47,18 +47,25 @@ class Status(object):
         self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2,pin_pwm=Pins.MOTORPWM_2,pwm_frequency=100)
         self.controller_2 = PIDController(t_step=1/Pins.ticker_frequency, p_gain=1.5,i_gain=0.1,d_gain=0.1)
 
+
         # Initialize filters
         self.HP_5 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)  # High-pass 5 Hz
         self.LP_5 = filter(-1.9408, 0.9425, 4.2597e-4, 8.5194e-4, 4.2597e-4)  # Low-pass 5 Hz
 
-        self.emg_pos = AnalogIn(Pins.EMG_POS)
-        self.emg_neg = AnalogIn(Pins.EMG_NEG)
+
+        self.emg_pos_1 = AnalogIn(Pins.EMG_POS_1)
+        self.emg_neg_1 = AnalogIn(Pins.EMG_NEG_1)
+        self.emg_pos_2 = AnalogIn(Pins.EMG_POS_2)
+        self.emg_neg_2 = AnalogIn(Pins.EMG_NEG_2)
         self.emg_1_state = 0
-        
-        self.enveloppeThreshold = 0.20
+        self.emg_2_state = 0
+
+        self.enveloppeThreshold_1 = 0.20
+        self.enveloppeThreshold_2 = 0.20
         self.debugString = ""
 
-        self.maxEnveloppe = 0.001
+        self.maxEnveloppe_1 = 0.001
+        self.maxEnveloppe_2 = 0.001
         self.counter = 0
         return
     
@@ -75,30 +82,39 @@ class Status(object):
         
         self.counter = self.counter + 1
         # 1️⃣ Differential signal
-        EMGdiff = self.emg_pos.read() - self.emg_neg.read()
-
+        EMGdiff_1 = self.emg_pos_1.read() - self.emg_neg_1.read()
+        EMGdiff_2 = self.emg_pos_2.read() - self.emg_neg_2.read()
 
         # 2️⃣ High-pass filter
-        HPfilteredEMG = self.HP_5.filter(EMGdiff)
+        HPfilteredEMG_1 = self.HP_5.filter(EMGdiff_1)
+        HPfilteredEMG_2 = self.HP_5.filter(EMGdiff_2)
 
         # 3️⃣ Rectify
-        rectified = abs(HPfilteredEMG)
+        rectified_1 = abs(HPfilteredEMG_1)
+        rectified_2 = abs(HPfilteredEMG_2)
 
         # 4️⃣ Low-pass filter (envelope)
-        enveloppe = self.LP_5.filter(rectified)
-
+        enveloppe_1 = self.LP_5.filter(rectified_1)
+        enveloppe_2 = self.LP_5.filter(rectified_2)
 
 
         if self.counter > 300*60*3:
             self.counter = 0
-            self.maxEnveloppe = 0.001
+            self.maxEnveloppe_1 = 0.001
+            self.maxEnveloppe_2 = 0.001
 
-        if enveloppe > self.maxEnveloppe:
-            self.maxEnveloppe = enveloppe
+        if enveloppe_1 > self.maxEnveloppe_1:
+            self.maxEnveloppe_1 = enveloppe_1
+
+        if enveloppe_2 > self.maxEnveloppe_2:
+            self.maxEnveloppe_2 = enveloppe_2
         
-        enveloppe = enveloppe/self.maxEnveloppe
-            
-        self.emg_1_state = enveloppe
+        enveloppe_1 = enveloppe_1/self.maxEnveloppe_1
+        enveloppe_2 = enveloppe_2/self.maxEnveloppe_2
+
+        self.emg_1_state = enveloppe_1
+        self.emg_2_state = enveloppe_2
+
         return
 
 
@@ -108,8 +124,10 @@ class Pins(object):
     # POTMETER_1 = "A0"           # Potmeter
     # POTMETER_2 = "A1"
 
-    EMG_POS = "A0"
-    EMG_NEG = "A1"
+    EMG_POS_1 = "A0"
+    EMG_NEG_1 = "A1"
+    EMG_POS_2 = "A2"
+    EMG_NEG_2 = "A3"
 
     BLUESWITCH = "C13"          # Blue switch
 

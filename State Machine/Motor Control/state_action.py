@@ -86,7 +86,7 @@ class Reading(StateActionBase):
         # Print potmeter state/value to serial (PuTTy or Tera Term)
         gstring = (f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
         fstring = (
-            f"State: Reading  |   Desired value 2: {self.status.emg_1_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Reading  |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 
@@ -95,9 +95,9 @@ class Reading(StateActionBase):
         self.status.serial.set(1,encoder_turns_1)
         self.status.serial.set(2,self.status.emg_1_state - encoder_turns_1)
 
-        self.status.serial.set(3, self.status.emg_1_state)
+        self.status.serial.set(3, self.status.emg_2_state)
         self.status.serial.set(4, encoder_turns_2)
-        self.status.serial.set(5, self.status.emg_1_state - encoder_turns_2)
+        self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
         self.status.serial.send()
 
 
@@ -136,7 +136,7 @@ class Moving(StateActionBase):
         error_1 = self.status.emg_1_state - encoder_turns_1
 
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
-        error_2 = self.status.emg_1_state - encoder_turns_2
+        error_2 = self.status.emg_2_state - encoder_turns_2
 
 
         # Obtain motor direction and motor PWM from controller output. Controller input is the state/value of the potmeter
@@ -151,7 +151,7 @@ class Moving(StateActionBase):
         # Print PWM to serial (PuTTy or Tera Term)
         gstring = (f"State: Moving  |   Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
         fstring = (
-            f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.emg_1_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 
@@ -163,11 +163,11 @@ class Moving(StateActionBase):
         # Plot Desired value | Real value | Error in uscope
         self.status.serial.set(0,self.status.emg_1_state)
         self.status.serial.set(1,encoder_turns_1)
-        self.status.serial.set(2,self.status.emg_1_state - encoder_turns_1)
+        self.status.serial.set(2,self.status.emg_2_state - encoder_turns_1)
 
         self.status.serial.set(3, self.status.emg_1_state)
         self.status.serial.set(4, encoder_turns_2)
-        self.status.serial.set(5, self.status.emg_1_state - encoder_turns_2)
+        self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
         self.status.serial.send()
 
         return
