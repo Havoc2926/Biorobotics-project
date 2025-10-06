@@ -35,6 +35,7 @@ pc = SerialPC(6)
 
 # Envelope threshold for detection
 enveloppeThreshold = 0.15
+maxEnveloppe = 0
 
 # Debug string buffer
 debugString = ""
@@ -44,6 +45,9 @@ def loop():
 
     # 1️⃣ Differential signal
     EMGdiff = emg_pos.read() - emg_neg.read()
+
+    
+
     pc.set(0, EMGdiff)
 
     # 2️⃣ High-pass filter
@@ -56,6 +60,12 @@ def loop():
 
     # 4️⃣ Low-pass filter (envelope)
     enveloppe = LP_5.filter(rectified)
+
+    if enveloppe > maxEnveloppe:
+        maxEnveloppe = enveloppe
+    
+    enveloppe = enveloppe/maxEnveloppe
+
     pc.set(3, enveloppe)
 
     # Debug info
