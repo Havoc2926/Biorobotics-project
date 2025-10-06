@@ -82,8 +82,8 @@ def loop():
         print("Grip detected! Value:", enveloppe)
 
 
-    pc.set(4, emg_pos.read())
-    pc.set(5, emg_neg.read())
+    pc.set(4, LP_5.filter(rectified))
+    pc.set(5, maxEnveloppe)
 
     # Send data to PC
     pc.send()
