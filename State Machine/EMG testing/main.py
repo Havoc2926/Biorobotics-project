@@ -63,10 +63,10 @@ def loop():
     # 4️⃣ Low-pass filter (envelope)
     enveloppe = LP_5.filter(rectified)
 
-    if counter > 3000:
+    if counter > 300*60*3:
         counter = 0
         maxEnveloppe = 0
-        
+
     if enveloppe > maxEnveloppe:
         maxEnveloppe = enveloppe
     
