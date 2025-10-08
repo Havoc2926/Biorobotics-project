@@ -98,11 +98,8 @@ class Reading(StateActionBase):
         self.status.serial.set(3, self.status.emg_2_state)
         self.status.serial.set(4, encoder_turns_2)
         self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
+
         self.status.serial.send()
-
-
-
-
 
         return
     
@@ -168,6 +165,7 @@ class Moving(StateActionBase):
         self.status.serial.set(3, self.status.emg_2_state)
         self.status.serial.set(4, encoder_turns_2)
         self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
+
         self.status.serial.send()
 
         return
