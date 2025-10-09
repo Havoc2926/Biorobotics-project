@@ -54,10 +54,8 @@ class Status(object):
 
 
         # Define emg input pins, positive and negative emg's
-        self.emg_pos_1 = AnalogIn(Pins.EMG_POS_1)
-        self.emg_neg_1 = AnalogIn(Pins.EMG_NEG_1)
-        self.emg_pos_2 = AnalogIn(Pins.EMG_POS_2)
-        self.emg_neg_2 = AnalogIn(Pins.EMG_NEG_2)
+        self.emg_1 = AnalogIn(Pins.EMG_1)
+        self.emg_2 = AnalogIn(Pins.EMG_2)
         self.emg_1_state = 0                            # Initial emg state set to 0
         self.emg_2_state = 0                            # Initial emg state set to 0
 
@@ -82,8 +80,8 @@ class Status(object):
 
         ### READ AND PROCESS EMG DATA ###
             # 1: Differential signal
-        EMGdiff_1 = self.emg_pos_1.read() - self.emg_neg_1.read()
-        EMGdiff_2 = self.emg_pos_2.read() - self.emg_neg_2.read()
+        EMGdiff_1 = self.emg_1.read()
+        EMGdiff_2 = self.emg_2.read()
 
             # 2️: High-pass filter
         HPfilteredEMG_1 = self.HP_5.filter(EMGdiff_1)
@@ -105,12 +103,11 @@ class Status(object):
             self.maxEnveloppe_2 = 0.001
 
         # If enveloppe 1 is larger then maximum measured value, update maximum measured value
-        if enveloppe_1 > self.maxEnveloppe_1:
-            self.maxEnveloppe_1 = enveloppe_1
+
+        self.maxEnveloppe_1 = max(self.maxEnveloppe_1, enveloppe_1)
 
         # If enveloppe 2 is larger then maximum measured value, update maximum measured value
-        if enveloppe_2 > self.maxEnveloppe_2:
-            self.maxEnveloppe_2 = enveloppe_2
+        self.maxEnveloppe_2 = max(self.maxEnveloppe_2, enveloppe_2)
         
         # Normalize enveloppe values
         enveloppe_1 = enveloppe_1/self.maxEnveloppe_1
@@ -130,10 +127,8 @@ class Pins(object):
     # POTMETER_2 = "A1"
 
     ## EMG PINS
-    EMG_POS_1 = "A0"
-    EMG_NEG_1 = "A1"
-    EMG_POS_2 = "A2"
-    EMG_NEG_2 = "A3"
+    EMG_1 = "A0"
+    EMG_2 = "A1"
 
     ## BLUE SWITCH PIN
     BLUESWITCH = "C13"          
