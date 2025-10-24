@@ -142,17 +142,22 @@ class Moving(StateActionBase):
         self.prev_enc_2 = encoder_turns_2
 
         # --- EMG input to desired velocity mapping ---
-        threshold = 0.5
+        threshold = 0.4
+        off_threshold = 0.2
+
         max_vel = 0.5  # turns/s
+
+        desired_vel_1 = 0
+        desired_vel_2 = 0
 
         if self.status.emg_1_state > threshold:
             desired_vel_1 = max_vel
-        else:
+        elif self.status.emg_1_state < off_threshold:
             desired_vel_1 = 0
 
         if self.status.emg_2_state > threshold:
             desired_vel_2 = max_vel
-        else:
+        elif self.status.emg_2_state < off_threshold:
             desired_vel_2 = 0
 
         # --- Velocity control error ---
@@ -184,6 +189,19 @@ class Moving(StateActionBase):
             f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
+
+            # Plot Desired value | Real value | Error in uscope
+        self.status.serial.set(0, self.status.emg_1_state)
+        self.status.serial.set(1, encoder_turns_1)
+        self.status.serial.set(2, self.status.emg_1_state - encoder_turns_1)
+
+        self.status.serial.set(3, self.status.emg_2_state)
+        self.status.serial.set(4, encoder_turns_2)
+        self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
+
+        self.status.serial.send()
+
+
 
 
     # Guard action
