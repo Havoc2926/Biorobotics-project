@@ -131,30 +131,43 @@ class Moving(StateActionBase):
 
     # Run action
     def run(self):
+    # Encoder position (in turns)
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        if self.status.emg_1_state > 0.5:
-            self.status.emg_1_state = 1
-        error_1 = (2 * self.status.emg_1_state) -  encoder_turns_1
-        #print(f"Encoder turns 1: {encoder_turns_1:.4f}, Error 1: {error_1:.4f}")
-
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
-        if self.status.emg_2_state > 0.5:
-            self.status.emg_2_state = 1
-        error_2 = (2 * self.status.emg_2_state) -  encoder_turns_2
 
-        # Obtain motor direction and motor PWM from controller output. Controller input is the state/value of the potmeter
-        self.motor_direction_1, self.motor_pwm_1 = self.status.controller_1.step(error_1)
-        print(f"direction motor: {self.status.motor_1.direction.value()}")
-        print(f"Controller 1 output - Direction: {self.motor_direction_1}, PWM: {self.motor_pwm_1}, Control sgnal: {self.status.controller_1.control_signal:.4f}")
-        self.motor_direction_2, self.motor_pwm_2 = self.status.controller_2.step(error_2)
-        print(f"direction motor: {self.status.motor_2.direction.value()}")
-        print(
-            f"Controller 2 output - Direction: {self.motor_direction_2}, PWM: {self.motor_pwm_2}, Control sgnal: {self.status.controller_2.control_signal:.4f}")
-        if self.motor_direction_1 == 0:
-            self.motor_direction_1 = 1
+        # Compute velocity (turns/s)
+        encoder_vel_1 = (encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.controller_1.t_step
+        encoder_vel_2 = (encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.controller_2.t_step
+        self.prev_enc_1 = encoder_turns_1
+        self.prev_enc_2 = encoder_turns_2
+
+        # --- EMG input to desired velocity mapping ---
+        threshold = 0.5
+        max_vel = 0.5  # turns/s
+
+        if self.status.emg_1_state > threshold:
+            desired_vel_1 = max_vel
         else:
-            self.motor_direction_1 = 0
+            desired_vel_1 = 0
 
+        if self.status.emg_2_state > threshold:
+            desired_vel_2 = max_vel
+        else:
+            desired_vel_2 = 0
+
+        # --- Velocity control error ---
+        error_1 = desired_vel_1 - encoder_vel_1
+        error_2 = desired_vel_2 - encoder_vel_2
+
+        # --- Compute control output (PWM and direction) ---
+        self.motor_direction_1, self.motor_pwm_1 = self.status.controller_1.step(error_1)
+        self.motor_direction_2, self.motor_pwm_2 = self.status.controller_2.step(error_2)
+
+        # --- Apply motor commands ---
+        self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
+        self.status.motor_2.step(self.motor_direction_2, self.motor_pwm_2)
+
+        # --- Logging / debug ---
         # Print PWM to serial (PuTTy or Tera Term)
         gstring = (
             f"State: Moving  |   Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
@@ -163,32 +176,6 @@ class Moving(StateActionBase):
         print(gstring)
         print(fstring)
 
-        # Set the motor direction and motor PWM to controller output
-
-        if encoder_turns_1 < 2.3:
-            self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
-        elif encoder_turns_1 >= 2.3 and self.motor_direction_1 == 0:
-            self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
-        # elif encoder_turns_1 <= -1 and self.motor_direction_1 == 1:
-        #     self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
-
-        if encoder_turns_2 < 2.3:
-            self.status.motor_2.step(self.motor_direction_2, self.motor_pwm_2)
-        elif encoder_turns_2 >= 2.3 and self.motor_direction_2 == 0:
-            self.status.motor_2.step(self.motor_direction_2, self.motor_pwm_2)
-
-        # Plot Desired value | Real value | Error in uscope
-        self.status.serial.set(0, self.status.emg_1_state)
-        self.status.serial.set(1, encoder_turns_1)
-        self.status.serial.set(2, self.status.emg_1_state - encoder_turns_1)
-
-        self.status.serial.set(3, self.status.emg_2_state)
-        self.status.serial.set(4, encoder_turns_2)
-        self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
-
-        self.status.serial.send()
-
-        return
 
     # Guard action
     def guard(self):
