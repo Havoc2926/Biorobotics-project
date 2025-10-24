@@ -60,7 +60,7 @@ class PIDController(object):
 
         # PWM is the magnitude of control signal capped between 0 and 1
         pwm = min(abs(self.control_signal), 1)
-        if pwm > 0.25:
-            pwm = 0.25
+        if pwm > 0.3:
+            pwm = 0.3
 
         return direction, pwm

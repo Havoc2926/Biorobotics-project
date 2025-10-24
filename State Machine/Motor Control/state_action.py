@@ -165,14 +165,15 @@ class Moving(StateActionBase):
 
         # --- Apply motor commands ---
 
-        if -0.25< encoder_turns_2 < 0.25:
-            self.status.motor_2.step(self.motor_direction_2, self.motor_pwm_2)
-        elif encoder_turns_2 <= -0.25 and self.motor_direction_2 == 0:
-            self.status.motor_2.step(self.motor_direction_2, self.motor_pwm_2)
-        elif encoder_turns_2 >= 0.25 and self.motor_direction_2 == 1:
-            self.status.motor_2.step(self.motor_direction_2, self.motor_pwm_2)
-
-        self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
+        if -0.25< encoder_turns_1 < 0.25:
+            self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
+        elif encoder_turns_1 <= -0.25:
+            self.status.motor_1.step(self.motor_direction_1, 0)
+            print("Limito neg")
+        elif encoder_turns_1 >= 0.25:
+            self.status.motor_1.step(self.motor_direction_1, 0)
+            print("Limito pos")
+        #self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
 
 
         # --- Logging / debug ---
