@@ -128,7 +128,7 @@ class Moving(StateActionBase):
     # Entry action
     def entry(self):
         self.status.leds[2].on()  # Red LED on
-        self.direction = 0
+        self.direction_1 = 0
         self.last_pulse_time_1 = 0
         return
 
@@ -153,18 +153,21 @@ class Moving(StateActionBase):
         desired_vel_1 = 0
         desired_vel_2 = 0
 
+        pwm_1 = 0
 
-        if isRisingEdge(self.status.emg_1_state, 0.7):
+
+        if isRisingEdge(self.status.emg_1_state, 0.67):
+            pwm_1 = 0.3
             if ((time.time()) - self.last_pulse_time_1) < 3.0:
                 if ((time.time()) - self.last_pulse_time_1) > 1.0:
-                    self.direction = 1 - self.direction
-                    print("DIRECTION CHANGED!")
+                    self.direction_1 = 1 - self.direction_1
+                    self.last_pulse_time_1 = time.time()
+                    print("DIRECTION CHANGED! ---------------------------------------------------------------------")
             else:
                 self.last_pulse_time_1 = time.time()
             desired_vel_1 = max_vel
         elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
-
 
 
         if isRisingEdge(self.status.emg_2_state):
@@ -177,26 +180,28 @@ class Moving(StateActionBase):
         error_2 = desired_vel_2 - encoder_vel_2
 
         # --- Compute control output (PWM and direction) ---
-        self.motor_direction_1, self.motor_pwm_1 = self.status.controller_1.step(error_1)
-        self.motor_direction_2, self.motor_pwm_2 = self.status.controller_2.step(error_2)
+        self.motor_pwm_1 = self.status.controller_1.step(error_1)
+        self.motor_pwm_2 = self.status.controller_2.step(error_2)
 
         # --- Apply motor commands ---
 
         if -0.25< encoder_turns_1 < 0.25:
-            self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
-        elif encoder_turns_1 <= -0.25:
-            self.status.motor_1.step(self.motor_direction_1, 0)
+            self.status.motor_1.step(self.direction_1, pwm_1)
+        elif encoder_turns_1 <= -0.25 and self.direction_1 == 0:
+            self.status.motor_1.step(self.direction_1, pwm_1)
             print("Limito neg")
-        elif encoder_turns_1 >= 0.25:
-            self.status.motor_1.step(self.motor_direction_1, 0)
+        elif encoder_turns_1 >= 0.10 and self.direction_1 == 1:
+            self.status.motor_1.step(self.direction_1, pwm_1)
             print("Limito pos")
+        else:
+            self.status.motor_1.step(self.direction_1, 0)
         #self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
 
 
         # --- Logging / debug ---
         # Print PWM to serial (PuTTy or Tera Term)
         gstring = (
-            f"State: Moving  |   Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+            f"State: Moving  |   Direction 1: {self.direction_1} | Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
         fstring = (
             f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)

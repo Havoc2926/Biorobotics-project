@@ -151,4 +151,4 @@ class Pins(object):
     ticker_frequency = 100  # Hz
 
     ## Calibration time
-    calibration_time = 3  # Minutes
+    calibration_time = 0.5  # Minutes

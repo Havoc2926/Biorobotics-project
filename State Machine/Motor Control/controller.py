@@ -63,4 +63,4 @@ class PIDController(object):
         if pwm > 0.3:
             pwm = 0.3
 
-        return direction, pwm
+        return pwm
