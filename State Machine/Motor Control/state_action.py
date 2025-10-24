@@ -141,12 +141,10 @@ class Moving(StateActionBase):
         # Compute velocity (turns/s)
         encoder_vel_1 = (encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.controller_1.t_step
         encoder_vel_2 = (encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.controller_2.t_step
-        self.prev_enc_1 = encoder_turns_1
-        self.prev_enc_2 = encoder_turns_2
+        # self.prev_enc_1 = encoder_turns_1
+        # self.prev_enc_2 = encoder_turns_2
 
         # --- EMG input to desired velocity mapping ---
-        threshold = 0.4
-        off_threshold = 0.2
 
         max_vel = 0.5  # turns/s
 
@@ -156,7 +154,7 @@ class Moving(StateActionBase):
         pwm_1 = 0
 
 
-        if isRisingEdge(self.status.emg_1_state, 0.67):
+        if isRisingEdge(self.status.emg_1_state, 0.67): #six seven
             pwm_1 = 0.3
             if ((time.time()) - self.last_pulse_time_1) < 3.0:
                 if ((time.time()) - self.last_pulse_time_1) > 1.0:
@@ -186,11 +184,24 @@ class Moving(StateActionBase):
         # --- Apply motor commands ---
 
         if -0.25< encoder_turns_1 < 0.25:
-            self.status.motor_1.step(self.direction_1, pwm_1)
+
+            #approaching positive limit
+            if self.direction_1 == 0 and encoder_turns_1 > 0.2:
+                adjusted_pwm = max(0, pwm_1 * (0.25 - encoder_turns_1)/0.05)
+                self.status.motor_1.step(self.direction_1, adjusted_pwm)
+                print("slowing down")
+            #approaching negative limit
+            elif self.direction_1 == 1 and encoder_turns_1 < -0.2:
+                adjusted_pwm = max(0, pwm_1 * (0.25 + encoder_turns_1)/0.05)
+                self.status.motor_1.step(self.direction_1, adjusted_pwm)
+                print("slowing down")
+            else:
+                self.status.motor_1.step(self.direction_1, pwm_1)
+
         elif encoder_turns_1 <= -0.25 and self.direction_1 == 0:
             self.status.motor_1.step(self.direction_1, pwm_1)
             print("Limito neg")
-        elif encoder_turns_1 >= 0.10 and self.direction_1 == 1:
+        elif encoder_turns_1 >= 0.25 and self.direction_1 == 1:
             self.status.motor_1.step(self.direction_1, pwm_1)
             print("Limito pos")
         else:
