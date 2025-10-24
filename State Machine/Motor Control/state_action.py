@@ -5,6 +5,7 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
+import time
 
 
 # Template state action class. (technically not necessary since all classes redefine the functions, but nice to keep the base nonetheless)
@@ -127,6 +128,8 @@ class Moving(StateActionBase):
     # Entry action
     def entry(self):
         self.status.leds[2].on()  # Red LED on
+        self.direction = 0
+        self.last_pulse_time_1 = 0
         return
 
     # Run action
@@ -150,14 +153,23 @@ class Moving(StateActionBase):
         desired_vel_1 = 0
         desired_vel_2 = 0
 
-        if self.status.emg_1_state > threshold:
+
+        if isRisingEdge(self.status.emg_1_state, 0.7):
+            if ((time.time()) - self.last_pulse_time_1) < 3.0:
+                if ((time.time()) - self.last_pulse_time_1) > 1.0:
+                    self.direction = 1 - self.direction
+                    print("DIRECTION CHANGED!")
+            else:
+                self.last_pulse_time_1 = time.time()
             desired_vel_1 = max_vel
-        elif self.status.emg_1_state < off_threshold:
+        elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
 
-        if self.status.emg_2_state > threshold:
+
+
+        if isRisingEdge(self.status.emg_2_state):
             desired_vel_2 = max_vel
-        elif self.status.emg_2_state < off_threshold:
+        elif isFallingEdge(self.status.emg_2_state):
             desired_vel_2 = 0
 
         # --- Velocity control error ---
@@ -211,3 +223,10 @@ class Moving(StateActionBase):
 
     def exit(self):
         self.status.leds[2].off()  # Red LED off
+
+
+
+def isRisingEdge(emg_value, threshold =0.4):
+    return emg_value > threshold
+def isFallingEdge(emg_value, threshold=0.2):
+    return emg_value < threshold
