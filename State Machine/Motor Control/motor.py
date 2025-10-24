@@ -20,9 +20,9 @@ class Motor(object):
     # Step function, called in state_action.py -> class Moving()
     def step(self,direction,duty_cycle):
         
-        self.pin_direction = direction              # direction as given by controller
+        #self.pin_direction = direction              # direction as given by controller
         self.duty_cycle = duty_cycle                # duty cycle as given by controller
 
         self.pwm.write(duty_cycle)                  # Write duty cycle pwm to the pwm object (motor)
-        self.direction.value(direction)             # Write direction value to the direction pin 
+        self.direction.value(direction)             # Write direction value to the direction pin
         return
