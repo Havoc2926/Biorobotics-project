@@ -52,11 +52,19 @@ class Status(object):
         self.controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
 
         # Initialize filters
+            #previous values
+            #self.HP_5_emg1 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)
+            #self.HP_5_emg2 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)
+
+            #self.LP_5_emg1 = filter(-1.9408, 0.9425, 4.2597e-4, 8.5194e-4, 4.2597e-4)
+            #self.LP_5_emg2 = filter(-1.9408, 0.9425, 4.2597e-4, 8.5194e-4, 4.2597e-4)
+
+
         self.HP_5_emg1 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)
         self.HP_5_emg2 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)
 
-        self.LP_5_emg1 = filter(-1.9408, 0.9425, 4.2597e-4, 8.5194e-4, 4.2597e-4)
-        self.LP_5_emg2 = filter(-1.9408, 0.9425, 4.2597e-4, 8.5194e-4, 4.2597e-4)
+        self.LP_5_emg1 = filter(-1.8817, 0.8883, 0.0017, 0.0033, 0.0017)
+        self.LP_5_emg2 = filter(-1.8817, 0.8883, 0.0017, 0.0033, 0.0017)
 
         # Define emg input pins, positive and negative emg's
         self.emg_1 = AnalogIn(Pins.EMG_1)
