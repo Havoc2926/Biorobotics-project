@@ -130,6 +130,8 @@ class Moving(StateActionBase):
         self.status.leds[2].on()  # Red LED on
         self.direction_1 = 0
         self.last_pulse_time_1 = 0
+        self.direction_2 = 0
+        self.last_pulse_time_2 = 0
         return
 
     # Run action
@@ -152,6 +154,7 @@ class Moving(StateActionBase):
         desired_vel_2 = 0
 
         pwm_1 = 0
+        pwm_2 = 0
 
 
         if isRisingEdge(self.status.emg_1_state, 0.67): #six seven
@@ -167,8 +170,15 @@ class Moving(StateActionBase):
         elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
 
-
-        if isRisingEdge(self.status.emg_2_state):
+        if isRisingEdge(self.status.emg_2_state, 0.67): #six seven
+            pwm_2 = 0.3
+            if ((time.time()) - self.last_pulse_time_2) < 3.0:
+                if ((time.time()) - self.last_pulse_time_2) > 1.0:
+                    self.direction_2 = 1 - self.direction_2
+                    self.last_pulse_time_2 = time.time()
+                    print("DIRECTION CHANGED! ---------------------------------------------------------------------")
+            else:
+                self.last_pulse_time_2 = time.time()
             desired_vel_2 = max_vel
         elif isFallingEdge(self.status.emg_2_state):
             desired_vel_2 = 0
@@ -182,18 +192,18 @@ class Moving(StateActionBase):
         self.motor_pwm_2 = self.status.controller_2.step(error_2)
 
         # --- Apply motor commands ---
-
-        if -0.25< encoder_turns_1 < 0.25:
+        # Limiting the rotation form -pi/2 to pi/2
+        if -0.25 < encoder_turns_1 < 0.25:
 
             #approaching positive limit
             if self.direction_1 == 0 and encoder_turns_1 > 0.2:
-                adjusted_pwm = max(0, pwm_1 * (0.25 - encoder_turns_1)/0.05)
-                self.status.motor_1.step(self.direction_1, adjusted_pwm)
+                adjusted_pwm_1 = max(0, pwm_1 * (0.25 - encoder_turns_1)/0.05)
+                self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
                 print("slowing down")
             #approaching negative limit
             elif self.direction_1 == 1 and encoder_turns_1 < -0.2:
-                adjusted_pwm = max(0, pwm_1 * (0.25 + encoder_turns_1)/0.05)
-                self.status.motor_1.step(self.direction_1, adjusted_pwm)
+                adjusted_pwm_1 = max(0, pwm_1 * (0.25 + encoder_turns_1)/0.05)
+                self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
                 print("slowing down")
             else:
                 self.status.motor_1.step(self.direction_1, pwm_1)
@@ -207,6 +217,31 @@ class Moving(StateActionBase):
         else:
             self.status.motor_1.step(self.direction_1, 0)
         #self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
+
+        # Limiting the translation form 0 to 2.2
+        if 0 <= encoder_turns_1 < 2.2:
+
+            #approaching positive limit
+            if self.direction_2 == 0 and encoder_turns_2 > 2.0:
+                adjusted_pwm_2 = max(0, pwm_2 * (0.25 - encoder_turns_2)/0.05)
+                self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
+                print("slowing down")
+            #approaching negative limit
+            elif self.direction_2 == 1 and encoder_turns_2 < 0.2:
+                adjusted_pwm_2 = max(0, pwm_2 * (0.25 + encoder_turns_2)/0.05)
+                self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
+                print("slowing down")
+            else:
+                self.status.motor_2.step(self.direction_2, pwm_2)
+
+        elif encoder_turns_2 <= 0 and self.direction_2 == 0:
+            self.status.motor_2.step(self.direction_2, pwm_2)
+            print("Limito neg")
+        elif encoder_turns_2 >= 2.2 and self.direction_2 == 1:
+            self.status.motor_2.step(self.direction_2, pwm_2)
+            print("Limito pos")
+        else:
+            self.status.motor_2.step(self.direction_2, 0)
 
 
         # --- Logging / debug ---
