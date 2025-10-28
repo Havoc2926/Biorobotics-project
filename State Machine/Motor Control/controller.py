@@ -32,28 +32,27 @@ class PIDController(object):
     # Step function
     def step(self, error):
         # Proportional part of PID
-        P = self.p_gain * error
+        P = self.p_gain * abs(error)
 
         # Integral part of PID
         if self.t_step > 0:
-            self.integral += error * self.t_step
+            self.integral += abs(error) * self.t_step
             # Limit integral term to prevent windup
             self.integral = max(min(self.integral, 10), -10)
-            print(self.integral)
         I = self.i_gain * self.integral
 
         # Derivative Part of PID
-        derivative = (error - self.prev_error) / self.t_step if self.t_step > 0 else 0
+        derivative = (abs(error) - self.prev_error) / self.t_step if self.t_step > 0 else 0
         D = self.d_gain * derivative
 
         # Total control signal (sum of PID values)
         self.control_signal = P + I + D
 
         # Save current error as previous error for next iteration of step function
-        self.prev_error = error
+        self.prev_error = abs(error)
 
         # Determine direction from sign of control signal
-        if self.control_signal >= 0:
+        if error <0:
             direction = 1
         else:
             direction = 0
@@ -63,4 +62,4 @@ class PIDController(object):
         if pwm > 0.3:
             pwm = 0.3
 
-        return pwm
+        return direction, pwm

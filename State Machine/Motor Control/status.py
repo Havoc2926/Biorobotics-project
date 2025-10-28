@@ -29,6 +29,7 @@ class Status(object):
             LED(2),  # yellow
             LED(3)  # red
         ]
+        self.t_step = 1 / Pins.ticker_frequency  # Ticker frequency from Pins class
 
         self.blue_switch = Pin(Pins.BLUESWITCH)  # Define blue switch pin using Pins class attributes
 
@@ -47,6 +48,9 @@ class Status(object):
         # Initialize motors and controllers
         self.motor_1 = Motor(pin_direction=Pins.DIRECTION_1, pin_pwm=Pins.MOTORPWM_1, pwm_frequency=100)
         self.controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
+
+        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
+        self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
 
         self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2, pin_pwm=Pins.MOTORPWM_2, pwm_frequency=100)
         self.controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
@@ -104,29 +108,19 @@ class Status(object):
         rectified_2 = abs(HPfilteredEMG_2)
 
         # 4️:  Low-pass filter (envelope)
-        enveloppe_1 = self.LP_5_emg1.filter(rectified_1)
-        enveloppe_2 = self.LP_5_emg2.filter(rectified_2)
+        self.enveloppe_1 = self.LP_5_emg1.filter(rectified_1)
+        self.enveloppe_2 = self.LP_5_emg2.filter(rectified_2)
 
-        # After certain amount of ticks, reset maximum enveloppe value and recalibrate to counter fatigue effect. ticker frequency * 60 * calibration time = calibration time in minutes
-        if self.counter > Pins.ticker_frequency * 60 * Pins.calibration_time:
-            self.counter = 0
-            self.maxEnveloppe_1 = 0.001
-            self.maxEnveloppe_2 = 0.001
 
-        # If enveloppe 1 is larger then maximum measured value, update maximum measured value
 
-        self.maxEnveloppe_1 = max(self.maxEnveloppe_1, enveloppe_1)
-
-        # If enveloppe 2 is larger then maximum measured value, update maximum measured value
-        self.maxEnveloppe_2 = max(self.maxEnveloppe_2, enveloppe_2)
 
         # Normalize enveloppe values
-        enveloppe_1 = enveloppe_1 / self.maxEnveloppe_1
-        enveloppe_2 = enveloppe_2 / self.maxEnveloppe_2
+        self.enveloppe_1_n = self.enveloppe_1 / self.maxEnveloppe_1
+        self.enveloppe_2_n = self.enveloppe_2 / self.maxEnveloppe_2
 
         # Insert enveloppe values into emg state variables
-        self.emg_1_state = enveloppe_1
-        self.emg_2_state = enveloppe_2
+        self.emg_1_state = self.enveloppe_1_n
+        self.emg_2_state = self.enveloppe_2_n
 
         return
 

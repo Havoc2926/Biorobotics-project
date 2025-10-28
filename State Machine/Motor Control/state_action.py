@@ -5,7 +5,10 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
+from home_trajectory import home_trajectory
 import time
+import ulab
+from ulab import numpy as np
 
 
 # Template state action class. (technically not necessary since all classes redefine the functions, but nice to keep the base nonetheless)
@@ -36,11 +39,18 @@ class Waiting(StateActionBase):
     # Initialize
     def __init__(self, status):
         super().__init__(status)  # Init function is the same as init function of base class (StateActionBase)
+        self.counter = 0
+        self.trajectory = np.zeros((2,2))
         return
 
     # Entry Action
     def entry(self):
         self.status.leds[0].on()  # Green LED on
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+
+        encoder_positions = [encoder_turns_1, encoder_turns_2]
+        self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
         return
 
     # Run action
@@ -48,6 +58,38 @@ class Waiting(StateActionBase):
         # PWM = 0
         self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
         self.status.motor_2.step(0, 0)  # Set motor PWM and direction to 0
+
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+
+        print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
+
+        if self.counter < len(self.trajectory) - 1:
+            error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
+            error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
+
+            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+
+            direction_2 = 1 - direction_2
+
+            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_2.step(direction_2, pwm_2)
+            self.counter += 1
+
+        else:
+            error_1 = 0 - encoder_turns_1
+            error_2 = 0 - encoder_turns_2
+
+            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+
+            direction_2 = 1 - direction_2
+
+            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_2.step(direction_2, pwm_2)
+
+
         return
 
     # Guard action
@@ -58,6 +100,7 @@ class Waiting(StateActionBase):
     # Exit action
     def exit(self):
         self.status.leds[0].off()  # Green LED off
+        self.counter = 0
         return
 
 
@@ -80,6 +123,8 @@ class Reading(StateActionBase):
 
         self.status.motor_2.step(0, 0)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+
+
 
         # print(self.status.potmeter_state)       # Print potmeter state/value to terminal
 
@@ -104,6 +149,16 @@ class Reading(StateActionBase):
         self.status.serial.set(1, self.status.emg_2.read())
 
         self.status.serial.send()
+
+
+
+        self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
+        print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
+
+        # If enveloppe 2 is larger then maximum measured value, update maximum measured value
+        self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
+        print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
+
 
         return
 
@@ -130,7 +185,7 @@ class Moving(StateActionBase):
         self.status.leds[2].on()  # Red LED on
         self.direction_1 = 0
         self.last_pulse_time_1 = 0
-        self.direction_2 = 0
+        self.direction_2 = 1
         self.last_pulse_time_2 = 0
         return
 
@@ -143,8 +198,8 @@ class Moving(StateActionBase):
         # Compute velocity (turns/s)
         encoder_vel_1 = (encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.controller_1.t_step
         encoder_vel_2 = (encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.controller_2.t_step
-        # self.prev_enc_1 = encoder_turns_1
-        # self.prev_enc_2 = encoder_turns_2
+        self.prev_enc_1 = encoder_turns_1
+        self.prev_enc_2 = encoder_turns_2
 
         # --- EMG input to desired velocity mapping ---
 
@@ -158,7 +213,7 @@ class Moving(StateActionBase):
 
 
         if isRisingEdge(self.status.emg_1_state, 0.67): #six seven
-            pwm_1 = 0.3
+            pwm_1 = 0.0
             if ((time.time()) - self.last_pulse_time_1) < 3.0:
                 if ((time.time()) - self.last_pulse_time_1) > 1.0:
                     self.direction_1 = 1 - self.direction_1
@@ -166,12 +221,12 @@ class Moving(StateActionBase):
                     print("DIRECTION CHANGED! ---------------------------------------------------------------------")
             else:
                 self.last_pulse_time_1 = time.time()
-            desired_vel_1 = max_vel
+            desired_vel_1 = self.status.enveloppe_1
         elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
 
         if isRisingEdge(self.status.emg_2_state, 0.67): #six seven
-            pwm_2 = 0.3
+            pwm_2 = 0.0
             if ((time.time()) - self.last_pulse_time_2) < 3.0:
                 if ((time.time()) - self.last_pulse_time_2) > 1.0:
                     self.direction_2 = 1 - self.direction_2
@@ -179,7 +234,7 @@ class Moving(StateActionBase):
                     print("DIRECTION CHANGED! ---------------------------------------------------------------------")
             else:
                 self.last_pulse_time_2 = time.time()
-            desired_vel_2 = max_vel
+            desired_vel_2 = self.status.enveloppe_2
         elif isFallingEdge(self.status.emg_2_state):
             desired_vel_2 = 0
 
@@ -188,11 +243,13 @@ class Moving(StateActionBase):
         error_2 = desired_vel_2 - encoder_vel_2
 
         # --- Compute control output (PWM and direction) ---
-        self.motor_pwm_1 = self.status.controller_1.step(error_1)
-        self.motor_pwm_2 = self.status.controller_2.step(error_2)
+        garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
+        garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
 
         # --- Apply motor commands ---
         # Limiting the rotation form -pi/2 to pi/2
+
+
         if -0.25 < encoder_turns_1 < 0.25:
 
             #approaching positive limit
@@ -247,9 +304,9 @@ class Moving(StateActionBase):
         # --- Logging / debug ---
         # Print PWM to serial (PuTTy or Tera Term)
         gstring = (
-            f"State: Moving  |   Direction 1: {self.direction_1} | Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+            f"State: Moving  |   Direction 1: {self.direction_1} | Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {desired_vel_1:.4f}  |  Real velocity 1: {encoder_vel_1:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
         fstring = (
-            f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Moving  |   Direction 2: {self.direction_2} | Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {desired_vel_2:.4f}  |  Real velocity 2: {encoder_vel_2:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 
