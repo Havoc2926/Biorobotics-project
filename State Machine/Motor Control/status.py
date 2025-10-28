@@ -29,7 +29,7 @@ class Status(object):
             LED(2),  # yellow
             LED(3)  # red
         ]
-        self.ticker_frequency = 1 / Pins.ticker_frequency  # Ticker frequency from Pins class
+        self.t_step = 1 / Pins.ticker_frequency  # Ticker frequency from Pins class
 
         self.blue_switch = Pin(Pins.BLUESWITCH)  # Define blue switch pin using Pins class attributes
 

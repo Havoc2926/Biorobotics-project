@@ -7,6 +7,8 @@ from machine import Pin
 from pyb import LED
 from home_trajectory import home_trajectory
 import time
+import ulab
+from ulab import numpy as np
 
 
 # Template state action class. (technically not necessary since all classes redefine the functions, but nice to keep the base nonetheless)
@@ -38,6 +40,7 @@ class Waiting(StateActionBase):
     def __init__(self, status):
         super().__init__(status)  # Init function is the same as init function of base class (StateActionBase)
         self.counter = 0
+        self.trajectory = np.zeros((2,2))
         return
 
     # Entry Action
@@ -47,7 +50,7 @@ class Waiting(StateActionBase):
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
         encoder_positions = [encoder_turns_1, encoder_turns_2]
-        self.trajectory = home_trajectory(encoder_positions, self.status.t_step) #Generate trajectory from current position to home position
+        self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
         return
 
     # Run action
@@ -59,6 +62,8 @@ class Waiting(StateActionBase):
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
+        print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
+
         if self.counter < len(self.trajectory) - 1:
             error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
             error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
@@ -66,10 +71,23 @@ class Waiting(StateActionBase):
             direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
             direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
 
+            direction_2 = 1 - direction_2
+
             self.status.motor_1.step(direction_1, pwm_1)
             self.status.motor_2.step(direction_2, pwm_2)
             self.counter += 1
 
+        else:
+            error_1 = 0 - encoder_turns_1
+            error_2 = 0 - encoder_turns_2
+
+            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+
+            direction_2 = 1 - direction_2
+
+            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_2.step(direction_2, pwm_2)
 
 
         return
@@ -195,7 +213,7 @@ class Moving(StateActionBase):
 
 
         if isRisingEdge(self.status.emg_1_state, 0.67): #six seven
-            pwm_1 = 0.3
+            pwm_1 = 0.0
             if ((time.time()) - self.last_pulse_time_1) < 3.0:
                 if ((time.time()) - self.last_pulse_time_1) > 1.0:
                     self.direction_1 = 1 - self.direction_1
@@ -208,7 +226,7 @@ class Moving(StateActionBase):
             desired_vel_1 = 0
 
         if isRisingEdge(self.status.emg_2_state, 0.67): #six seven
-            pwm_2 = 0.6
+            pwm_2 = 0.0
             if ((time.time()) - self.last_pulse_time_2) < 3.0:
                 if ((time.time()) - self.last_pulse_time_2) > 1.0:
                     self.direction_2 = 1 - self.direction_2
@@ -225,11 +243,13 @@ class Moving(StateActionBase):
         error_2 = desired_vel_2 - encoder_vel_2
 
         # --- Compute control output (PWM and direction) ---
-        self.motor_pwm_1 = self.status.controller_1.step(error_1)
-        self.motor_pwm_2 = self.status.controller_2.step(error_2)
+        garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
+        garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
 
         # --- Apply motor commands ---
         # Limiting the rotation form -pi/2 to pi/2
+
+
         if -0.25 < encoder_turns_1 < 0.25:
 
             #approaching positive limit

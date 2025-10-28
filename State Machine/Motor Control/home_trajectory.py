@@ -6,7 +6,8 @@ def home_trajectory(current_pos,t_step,return_time=3):
     ticker_frequency is the frequency of the main ticker
     return_time is the time in second in which the end effector should return to home position
     """
-    time_array = np.linspace(0, return_time, int(t_step * return_time))
+    time_array = np.linspace(0, return_time, int((1/t_step) * return_time))
+
     q1_des = []
     q2_des = []
 
@@ -22,7 +23,7 @@ def home_trajectory(current_pos,t_step,return_time=3):
 
     trajectory_q1 = np.array(q1_des)
     trajectory_q2 = np.array(q2_des)
-    trajectory = np.column_stack((trajectory_q1, trajectory_q2))
+    trajectory = np.array([[q1, q2] for q1, q2 in zip(q1_des, q2_des)])
     
 
     return trajectory
