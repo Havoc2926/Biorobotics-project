@@ -87,6 +87,11 @@ class Status(object):
 
     # Update sensor function, executed every time step
     def update_sensors(self):
+        
+        double_pin_max = 0
+        double_pin_min = 0
+
+
         self.button_state = self.blue_switch.value()  # Button state (0/1)
 
         self.counter = self.counter + 1
