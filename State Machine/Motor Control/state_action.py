@@ -143,6 +143,12 @@ class Reading(StateActionBase):
 
         self.status.serial.send()
 
+        self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
+        print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
+
+        self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
+        print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
+
         # --- NEW: Adaptive timing calibration logic ---
         current_time = time.time()
         # Simple rising-edge detect for EMG1 (you can mirror for EMG2 if needed)
@@ -172,11 +178,7 @@ class Reading(StateActionBase):
 
 
         #Calibrate maximum enveloppe values
-        self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
-        print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
 
-        self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
-        print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
 
 
         return
