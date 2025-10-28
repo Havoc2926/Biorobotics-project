@@ -2,9 +2,13 @@ import ulab
 from ulab import numpy as np
 def home_trajectory(current_pos,t_step,return_time=3):
     """
-    current_pos is a list containing the current q1 and q2 encoder positions [q1, q2]
-    ticker_frequency is the frequency of the main ticker
-    return_time is the time in second in which the end effector should return to home position
+    INPUTS
+        current_pos is a list containing the current q1 and q2 encoder positions [q1, q2]
+        ticker_frequency is the frequency of the main ticker
+        return_time is the time in second in which the end effector should return to home position
+
+    OUTPUTS
+        trajectory is a numpy matrix with 2 columns that contains the desired trajectory towards home position for both joints 
     """
     time_array = np.linspace(0, return_time, int((1/t_step) * return_time))
 

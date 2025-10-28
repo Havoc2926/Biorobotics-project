@@ -171,9 +171,7 @@ class Reading(StateActionBase):
                         # store adaptive limits in status for use in Moving.run()
                         self.status.double_pump_min = 0.5 * median_dt
                         self.status.double_pump_max = 1.5 * median_dt
-                        print(f"Adaptive double-pump timing calibrated! "
-                              f"Median: {median_dt:.2f}s, Range: "
-                              f"{self.status.double_pump_min:.2f}–{self.status.double_pump_max:.2f}s")
+                        print(f"Adaptive double-pump timing calibrated! Median: {median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
                         self.calibration_started = False
 
 
