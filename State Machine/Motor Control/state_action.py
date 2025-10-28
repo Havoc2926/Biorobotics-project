@@ -9,6 +9,7 @@ from home_trajectory import home_trajectory
 import time
 import ulab
 from ulab import numpy as np
+import Logger as logs
 
 
 # Template state action class. (technically not necessary since all classes redefine the functions, but nice to keep the base nonetheless)
@@ -159,7 +160,7 @@ class Reading(StateActionBase):
             else:
                 dt = current_time - self.last_pump_time
                 self.last_pump_time = current_time
-
+                logs.writeLog(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
                 # Only count intervals that are reasonable (0.2–2 s)
                 if 0.2 < dt < 1.0:
                     self.pump_times.append(dt)
@@ -172,8 +173,8 @@ class Reading(StateActionBase):
                         self.status.double_pump_min = 0.5 * median_dt
                         self.status.double_pump_max = 1.5 * median_dt
                         print(f"Adaptive double-pump timing calibrated! Median: {median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
+                        logs.writeLog(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
                         self.calibration_started = False
-
 
         #Calibrate maximum enveloppe values
 
