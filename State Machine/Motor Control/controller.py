@@ -39,7 +39,6 @@ class PIDController(object):
             self.integral += error * self.t_step
             # Limit integral term to prevent windup
             self.integral = max(min(self.integral, 10), -10)
-            print(self.integral)
         I = self.i_gain * self.integral
 
         # Derivative Part of PID

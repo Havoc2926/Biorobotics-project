@@ -105,6 +105,16 @@ class Reading(StateActionBase):
 
         self.status.serial.send()
 
+
+
+        self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
+        print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
+
+        # If enveloppe 2 is larger then maximum measured value, update maximum measured value
+        self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
+        print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
+
+
         return
 
     # Guard action
@@ -130,7 +140,7 @@ class Moving(StateActionBase):
         self.status.leds[2].on()  # Red LED on
         self.direction_1 = 0
         self.last_pulse_time_1 = 0
-        self.direction_2 = 0
+        self.direction_2 = 1
         self.last_pulse_time_2 = 0
         return
 
@@ -143,8 +153,8 @@ class Moving(StateActionBase):
         # Compute velocity (turns/s)
         encoder_vel_1 = (encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.controller_1.t_step
         encoder_vel_2 = (encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.controller_2.t_step
-        # self.prev_enc_1 = encoder_turns_1
-        # self.prev_enc_2 = encoder_turns_2
+        self.prev_enc_1 = encoder_turns_1
+        self.prev_enc_2 = encoder_turns_2
 
         # --- EMG input to desired velocity mapping ---
 
@@ -166,12 +176,12 @@ class Moving(StateActionBase):
                     print("DIRECTION CHANGED! ---------------------------------------------------------------------")
             else:
                 self.last_pulse_time_1 = time.time()
-            desired_vel_1 = max_vel
+            desired_vel_1 = self.status.enveloppe_1
         elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
 
         if isRisingEdge(self.status.emg_2_state, 0.67): #six seven
-            pwm_2 = 0.3
+            pwm_2 = 0.6
             if ((time.time()) - self.last_pulse_time_2) < 3.0:
                 if ((time.time()) - self.last_pulse_time_2) > 1.0:
                     self.direction_2 = 1 - self.direction_2
@@ -179,7 +189,7 @@ class Moving(StateActionBase):
                     print("DIRECTION CHANGED! ---------------------------------------------------------------------")
             else:
                 self.last_pulse_time_2 = time.time()
-            desired_vel_2 = max_vel
+            desired_vel_2 = self.status.enveloppe_2
         elif isFallingEdge(self.status.emg_2_state):
             desired_vel_2 = 0
 
@@ -247,9 +257,9 @@ class Moving(StateActionBase):
         # --- Logging / debug ---
         # Print PWM to serial (PuTTy or Tera Term)
         gstring = (
-            f"State: Moving  |   Direction 1: {self.direction_1} | Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+            f"State: Moving  |   Direction 1: {self.direction_1} | Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {desired_vel_1:.4f}  |  Real velocity 1: {encoder_vel_1:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
         fstring = (
-            f"State: Moving  |   Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Moving  |   Direction 2: {self.direction_2} | Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {desired_vel_2:.4f}  |  Real velocity 2: {encoder_vel_2:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 
