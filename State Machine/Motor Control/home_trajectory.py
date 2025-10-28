@@ -1,4 +1,5 @@
-import numpy as np
+import ulab
+from ulab import numpy as np
 def home_trajectory(current_pos,t_step,return_time=3):
     """
     current_pos is a list containing the current q1 and q2 encoder positions [q1, q2]

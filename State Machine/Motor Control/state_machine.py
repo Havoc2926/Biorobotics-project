@@ -1,7 +1,7 @@
 # Import status classes and state state actions
 from status import States, Status
 import state_action as sa
-import numpy as np
+
 
 
 # Define state machine class
