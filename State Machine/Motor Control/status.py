@@ -98,10 +98,11 @@ class Status(object):
         if self.lastBlueButtonPressTime == 0:
             self.lastBlueButtonPressTime = time.time()
             self.button_state = self.blue_switch.value()
-        elif time.time() - self.lastBlueButtonPressTime > 0.5:
+        elif time.time() - self.lastBlueButtonPressTime > 1:
             self.lastBlueButtonPressTime = time.time()
             self.button_state = self.blue_switch.value()
-            
+        else:
+            self.button_state = 0
 
         
         print(f"BLUE BUTTON: {self.button_state}")
