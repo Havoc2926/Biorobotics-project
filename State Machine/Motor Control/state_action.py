@@ -47,7 +47,7 @@ class Waiting(StateActionBase):
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
         encoder_positions = [encoder_turns_1, encoder_turns_2]
-        self.trajectory = home_trajectory(encoder_positions, self.status.t_step)
+        self.trajectory = home_trajectory(encoder_positions, self.status.t_step) #Generate trajectory from current position to home position
         return
 
     # Run action
