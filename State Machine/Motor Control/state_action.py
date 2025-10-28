@@ -109,11 +109,18 @@ class Reading(StateActionBase):
     # Initialize
     def __init__(self, status):
         super().__init__(status)  # Init function is the same as init function of base class (StateActionBase)
+        self.pump_times = []
+        self.last_pump_time = 0
+        self.calibration_started = False
         return
 
     # Entry action
     def entry(self):
         self.status.leds[1].on()  # Yellow LED on
+        print("Entering READING state — ready for EMG calibration.")
+        self.calibration_started = True
+        self.pump_times = []
+        self.last_pump_time = 0
         return
 
     # Run action
@@ -124,11 +131,6 @@ class Reading(StateActionBase):
         self.status.motor_2.step(0, 0)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
-
-
-        # print(self.status.potmeter_state)       # Print potmeter state/value to terminal
-
-        # Print potmeter state/value to serial (PuTTy or Tera Term)
         gstring = (
             f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
         fstring = (
@@ -136,26 +138,43 @@ class Reading(StateActionBase):
         print(gstring)
         print(fstring)
 
-        # # Plot Desired value | Real value | Error in uscope
-        # self.status.serial.set(0,self.status.emg_1_state)
-        # self.status.serial.set(1,encoder_turns_1)
-        # self.status.serial.set(2,self.status.emg_1_state - encoder_turns_1)
-        #
-        # self.status.serial.set(3, self.status.emg_2_state)
-        # self.status.serial.set(4, encoder_turns_2)
-        # self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
-
         self.status.serial.set(0, self.status.emg_1.read())
         self.status.serial.set(1, self.status.emg_2.read())
 
         self.status.serial.send()
 
+        # --- NEW: Adaptive timing calibration logic ---
+        current_time = time.time()
+        # Simple rising-edge detect for EMG1 (you can mirror for EMG2 if needed)
+        if isRisingEdge(self.status.emg_1_state, 0.67):
+            if self.last_pump_time == 0:
+                self.last_pump_time = current_time
+                print("pump detected.")
+            else:
+                dt = current_time - self.last_pump_time
+                self.last_pump_time = current_time
+
+                # Only count intervals that are reasonable (0.2–2 s)
+                if 0.2 < dt < 1.0:
+                    self.pump_times.append(dt)
+                    print(f"Pump interval recorded: {dt:.2f}s")
+
+                    # After collecting enough samples, calculate adaptive timing
+                    if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
+                        median_dt = np.median(self.pump_times)
+                        # store adaptive limits in status for use in Moving.run()
+                        self.status.double_pump_min = 0.5 * median_dt
+                        self.status.double_pump_max = 1.5 * median_dt
+                        print(f"Adaptive double-pump timing calibrated! "
+                              f"Median: {median_dt:.2f}s, Range: "
+                              f"{self.status.double_pump_min:.2f}–{self.status.double_pump_max:.2f}s")
+                        self.calibration_started = False
 
 
+        #Calibrate maximum enveloppe values
         self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
         print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
 
-        # If enveloppe 2 is larger then maximum measured value, update maximum measured value
         self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
         print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
 
@@ -211,30 +230,45 @@ class Moving(StateActionBase):
         pwm_1 = 0
         pwm_2 = 0
 
+        if isRisingEdge(self.status.emg_1_state, 0.67):
+            pwm_1 = 0.3
+            dt = time.time() - self.last_pulse_time_1
 
-        if isRisingEdge(self.status.emg_1_state, 0.67): #six seven
-            pwm_1 = 0.0
-            if ((time.time()) - self.last_pulse_time_1) < 3.0:
-                if ((time.time()) - self.last_pulse_time_1) > 1.0:
-                    self.direction_1 = 1 - self.direction_1
-                    self.last_pulse_time_1 = time.time()
-                    print("DIRECTION CHANGED! ---------------------------------------------------------------------")
-            else:
+            # get adaptive limits (fallback to defaults if not calibrated)
+            min_gap = getattr(self.status, "double_pump_min", 0.3)
+            max_gap = getattr(self.status, "double_pump_max", 1.0)
+
+            if min_gap < dt < max_gap:
+                # Valid double-pump detected
+                self.direction_1 = 1 - self.direction_1
                 self.last_pulse_time_1 = time.time()
+                print(f"DIRECTION 1 CHANGED! Δt={dt:.2f}s -----------------------------")
+            else:
+                # record first pump
+                self.last_pulse_time_1 = time.time()
+
             desired_vel_1 = self.status.enveloppe_1
+
         elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
 
-        if isRisingEdge(self.status.emg_2_state, 0.67): #six seven
-            pwm_2 = 0.0
-            if ((time.time()) - self.last_pulse_time_2) < 3.0:
-                if ((time.time()) - self.last_pulse_time_2) > 1.0:
-                    self.direction_2 = 1 - self.direction_2
-                    self.last_pulse_time_2 = time.time()
-                    print("DIRECTION CHANGED! ---------------------------------------------------------------------")
+            # --- ADAPTIVE double-pump detection for EMG2 ---
+        if isRisingEdge(self.status.emg_2_state, 0.67):
+            pwm_2 = 0.3
+            dt = time.time() - self.last_pulse_time_2
+
+            min_gap = getattr(self.status, "double_pump_min", 0.3)
+            max_gap = getattr(self.status, "double_pump_max", 1.0)
+
+            if min_gap < dt < max_gap:
+                self.direction_2 = 1 - self.direction_2
+                self.last_pulse_time_2 = time.time()
+                print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------")
             else:
                 self.last_pulse_time_2 = time.time()
+
             desired_vel_2 = self.status.enveloppe_2
+
         elif isFallingEdge(self.status.emg_2_state):
             desired_vel_2 = 0
 
