@@ -29,6 +29,7 @@ class Status(object):
             LED(2),  # yellow
             LED(3)  # red
         ]
+        self.ticker_frequency = 1 / Pins.ticker_frequency  # Ticker frequency from Pins class
 
         self.blue_switch = Pin(Pins.BLUESWITCH)  # Define blue switch pin using Pins class attributes
 
@@ -47,6 +48,9 @@ class Status(object):
         # Initialize motors and controllers
         self.motor_1 = Motor(pin_direction=Pins.DIRECTION_1, pin_pwm=Pins.MOTORPWM_1, pwm_frequency=100)
         self.controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
+
+        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
+        self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
 
         self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2, pin_pwm=Pins.MOTORPWM_2, pwm_frequency=100)
         self.controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)

@@ -1,12 +1,11 @@
 import numpy as np
-def home_trajectory(current_pos,ticker_frequency,return_time=3):        
+def home_trajectory(current_pos,t_step,return_time=3):
     """
     current_pos is a list containing the current q1 and q2 encoder positions [q1, q2]
     ticker_frequency is the frequency of the main ticker
     return_time is the time in second in which the end effector should return to home position
     """
-    time_step = 1 / ticker_frequency
-    time_array = np.linspace(0, return_time, int(ticker_frequency * return_time))
+    time_array = np.linspace(0, return_time, int(t_step * return_time))
     q1_des = []
     q2_des = []
 

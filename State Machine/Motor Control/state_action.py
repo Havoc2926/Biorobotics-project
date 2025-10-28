@@ -5,6 +5,7 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
+from home_trajectory import home_trajectory
 import time
 
 
@@ -36,11 +37,17 @@ class Waiting(StateActionBase):
     # Initialize
     def __init__(self, status):
         super().__init__(status)  # Init function is the same as init function of base class (StateActionBase)
+        self.counter = 0
         return
 
     # Entry Action
     def entry(self):
         self.status.leds[0].on()  # Green LED on
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+
+        encoder_positions = [encoder_turns_1, encoder_turns_2]
+        self.trajectory = home_trajectory(encoder_positions, self.status.t_step)
         return
 
     # Run action
@@ -48,6 +55,23 @@ class Waiting(StateActionBase):
         # PWM = 0
         self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
         self.status.motor_2.step(0, 0)  # Set motor PWM and direction to 0
+
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+
+        if self.counter < len(self.trajectory) - 1:
+            error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
+            error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
+
+            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+
+            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_2.step(direction_2, pwm_2)
+            self.counter += 1
+
+
+
         return
 
     # Guard action
@@ -58,6 +82,7 @@ class Waiting(StateActionBase):
     # Exit action
     def exit(self):
         self.status.leds[0].off()  # Green LED off
+        self.counter = 0
         return
 
 
@@ -80,6 +105,8 @@ class Reading(StateActionBase):
 
         self.status.motor_2.step(0, 0)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+
+
 
         # print(self.status.potmeter_state)       # Print potmeter state/value to terminal
 
