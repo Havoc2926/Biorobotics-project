@@ -138,11 +138,9 @@ class Reading(StateActionBase):
         print(gstring)
         print(fstring)
 
-        self.status.serial.set(0, self.status.emg_1_state)
-        self.status.serial.set(1, self.status.emg_2_state)
-        self.status.serial.set(2, 0)
+        self.status.serial.set(0, self.status.emg_1.read())
+        self.status.serial.set(1, self.status.emg_2.read())
 
-        self.status.serial.send()
 
         self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
         print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
@@ -153,31 +151,27 @@ class Reading(StateActionBase):
         # --- NEW: Adaptive timing calibration logic ---
         current_time = time.time()
         # Simple rising-edge detect for EMG1 (you can mirror for EMG2 if needed)
+        if isRisingEdge(self.status.emg_1_state, 0.67):
+            if self.last_pump_time == 0:
+                self.last_pump_time = current_time
+                print("pump detected.")
+            else:
+                dt = current_time - self.last_pump_time
+                self.last_pump_time = current_time
 
-        if self.status.maxEnveloppe_1 > 0.07:
-            if isRisingEdge(self.status.emg_1_state, 0.67):
-                self.status.serial.set(2, 1)
-                self.status.serial.send()
-                if self.last_pump_time == 0:
-                    self.last_pump_time = current_time
-                    print("pump detected. ----------------------------------------------------------------------------------------")
-                else:
-                    dt = current_time - self.last_pump_time
-                    self.last_pump_time = current_time
+                # Only count intervals that are reasonable (0.2–2 s)
+                if 0.2 < dt < 1.0:
+                    self.pump_times.append(dt)
+                    print(f"Pump interval recorded: {dt:.2f}s")
 
-                    # Only count intervals that are reasonable (0.2–2 s)
-                    if 0.2 < dt < 1.0:
-                        self.pump_times.append(dt)
-                        print(f"Pump interval recorded: {dt:.2f}s -----------------------------------------------------------------------------")
-
-                        # After collecting enough samples, calculate adaptive timing
-                        if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
-                            median_dt = np.median(self.pump_times)
-                            # store adaptive limits in status for use in Moving.run()
-                            self.status.double_pump_min = 0.5 * median_dt
-                            self.status.double_pump_max = 1.5 * median_dt
-                            print(f"Adaptive double-pump timing calibrated! Median: {median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s ----------------------------------------")
-                            self.calibration_started = False
+                    # After collecting enough samples, calculate adaptive timing
+                    if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
+                        median_dt = np.median(self.pump_times)
+                        # store adaptive limits in status for use in Moving.run()
+                        self.status.double_pump_min = 0.5 * median_dt
+                        self.status.double_pump_max = 1.5 * median_dt
+                        print(f"Adaptive double-pump timing calibrated! Median: {median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
+                        self.calibration_started = False
 
 
         #Calibrate maximum enveloppe values

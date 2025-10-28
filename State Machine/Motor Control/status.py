@@ -85,7 +85,7 @@ class Status(object):
         self.maxEnveloppe_2 = 0.001  # Initial maximum enveloppe 2 (calibration)
         self.counter = 0
 
-        self.lastBlueButtonPressTime = time.time()
+        self.lastBlueButtonPressTime = 0
         self.currentTime = 0
         return
 
@@ -95,7 +95,10 @@ class Status(object):
         double_pin_max = 0
         double_pin_min = 0
 
-        if time.time() - self.lastBlueButtonPressTime > 0.5:
+        if self.lastBlueButtonPressTime == 0:
+            self.lastBlueButtonPressTime = time.time()
+            self.button_state = self.blue_switch.value()
+        elif time.time() - self.lastBlueButtonPressTime > 0.5:
             self.lastBlueButtonPressTime = time.time()
             self.button_state = self.blue_switch.value()
             
