@@ -5,6 +5,7 @@ from biorobotics import AnalogIn, Encoder, SerialPC
 from motor import Motor
 from controller import PIDController, Controller
 from filter import filter
+import time as time
 
 
 # from main import ticker_frequency
@@ -31,7 +32,7 @@ class Status(object):
         ]
         self.t_step = 1 / Pins.ticker_frequency  # Ticker frequency from Pins class
 
-        self.blue_switch = Pin(Pins.BLUESWITCH)  # Define blue switch pin using Pins class attributes
+        self.blue_switch = Pin(Pins.BLUESWITCH,Pin.IN)  # Define blue switch pin using Pins class attributes
 
         # self.potmeter_1 = AnalogIn(Pins.POTMETER_1)                               # Define potmeter 1 pin using Pins class attributes
         # self.potmeter_2 = AnalogIn(Pins.POTMETER_2)                               # Define potmeter 2 pin using Pins class attributes
@@ -83,6 +84,9 @@ class Status(object):
         self.maxEnveloppe_1 = 0.001  # Initial maximum enveloppe 1 (calibration)
         self.maxEnveloppe_2 = 0.001  # Initial maximum enveloppe 2 (calibration)
         self.counter = 0
+
+        self.lastBlueButtonPressTime = time.time()
+        self.currentTime = 0
         return
 
     # Update sensor function, executed every time step
@@ -91,8 +95,13 @@ class Status(object):
         double_pin_max = 0
         double_pin_min = 0
 
+        if time.time() - self.lastBlueButtonPressTime > 0.5:
+            self.lastBlueButtonPressTime = time.time()
+            self.button_state = self.blue_switch.value()
+            
 
-        self.button_state = self.blue_switch.value()  # Button state (0/1)
+        
+        print(f"BLUE BUTTON: {self.button_state}")
 
         self.counter = self.counter + 1
 
