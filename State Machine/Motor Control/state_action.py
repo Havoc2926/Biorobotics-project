@@ -64,30 +64,31 @@ class Waiting(StateActionBase):
 
         print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
 
-        if self.counter < len(self.trajectory) - 1:
-            error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
-            error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
+        if not (abs(encoder_turns_1) < 0.008 and abs(encoder_turns_2) < 0.008):
+            if self.counter < len(self.trajectory) - 1:
+                error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
+                error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
 
-            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
-            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+                direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+                direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
 
-            direction_2 = 1 - direction_2
+                direction_2 = 1 - direction_2
 
-            self.status.motor_1.step(direction_1, pwm_1)
-            self.status.motor_2.step(direction_2, pwm_2)
-            self.counter += 1
+                self.status.motor_1.step(direction_1, pwm_1)
+                self.status.motor_2.step(direction_2, pwm_2)
+                self.counter += 1
 
-        else:
-            error_1 = 0 - encoder_turns_1
-            error_2 = 0 - encoder_turns_2
+            else:
+                error_1 = 0 - encoder_turns_1
+                error_2 = 0 - encoder_turns_2
 
-            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
-            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+                direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+                direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
 
-            direction_2 = 1 - direction_2
+                direction_2 = 1 - direction_2
 
-            self.status.motor_1.step(direction_1, pwm_1)
-            self.status.motor_2.step(direction_2, pwm_2)
+                self.status.motor_1.step(direction_1, pwm_1)
+                self.status.motor_2.step(direction_2, pwm_2)
 
 
         return
@@ -203,7 +204,7 @@ class Moving(StateActionBase):
         self.status.leds[2].on()  # Red LED on
         self.direction_1 = 0
         self.last_pulse_time_1 = 0
-        self.direction_2 = 1
+        self.direction_2 = 0
         self.last_pulse_time_2 = 0
         return
 
@@ -278,6 +279,7 @@ class Moving(StateActionBase):
         # --- Compute control output (PWM and direction) ---
         garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
         garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
+        self.motor_pwm_2 = self.motor_pwm_2/0.3 #0.3 for gear ratio rack and pinion
 
         # --- Apply motor commands ---
         # Limiting the rotation form -pi/2 to pi/2
