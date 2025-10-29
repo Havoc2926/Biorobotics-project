@@ -9,7 +9,7 @@ from home_trajectory import home_trajectory
 import time
 import ulab
 from ulab import numpy as np
-import Logger as logs
+
 
 
 # Template state action class. (technically not necessary since all classes redefine the functions, but nice to keep the base nonetheless)
@@ -52,6 +52,9 @@ class Waiting(StateActionBase):
 
         encoder_positions = [encoder_turns_1, encoder_turns_2]
         self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
+
+        self.status.logger.flush()
+
         return
 
     # Run action
@@ -153,18 +156,21 @@ class Reading(StateActionBase):
         # --- NEW: Adaptive timing calibration logic ---
         current_time = time.time()
         # Simple rising-edge detect for EMG1 (you can mirror for EMG2 if needed)
+        #self.status.logger.log("Logging started.")
         if isRisingEdge(self.status.emg_1_state, 0.67):
             if self.last_pump_time == 0:
                 self.last_pump_time = current_time
-                print("pump detected.")
+                print("pump detected!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+                self.status.logger.log("Pump detected!")
             else:
                 dt = current_time - self.last_pump_time
                 self.last_pump_time = current_time
-                logs.writeLog(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
+                #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
                 # Only count intervals that are reasonable (0.2–2 s)
                 if 0.2 < dt < 1.0:
                     self.pump_times.append(dt)
-                    print(f"Pump interval recorded: {dt:.2f}s")
+                    print(f"Pump interval recorded: {dt:.2f}s!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+                    self.status.logger.log(f"Pump interval recorded: {dt:.2f}s")
 
                     # After collecting enough samples, calculate adaptive timing
                     if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
@@ -173,7 +179,7 @@ class Reading(StateActionBase):
                         self.status.double_pump_min = 0.5 * median_dt
                         self.status.double_pump_max = 1.5 * median_dt
                         print(f"Adaptive double-pump timing calibrated! Median: {median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
-                        logs.writeLog(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
+                        self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
                         self.calibration_started = False
 
         #Calibrate maximum enveloppe values
