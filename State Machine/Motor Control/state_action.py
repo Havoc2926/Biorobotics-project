@@ -5,7 +5,7 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
-from trajectory import home_trajectory
+from trajectory import home_trajectory, vel_trajectory
 import time
 import ulab
 from ulab import numpy as np
@@ -229,11 +229,27 @@ class Moving(StateActionBase):
         self.last_pulse_time_1 = 0
         self.direction_2 = 1
         self.last_pulse_time_2 = 0
+        self.counter = 0
+        self.trajectory_error_1 = 0
+        self.trajectory_error_2 = 0
+        self.trajectory = np.zeros((2,2))
+        self.trajectory_1 = np.zeros(2)
+        self.trajectory_2 = np.zeros(2)
+        self.prev_enc_1 = 0
+        self.prev_enc_2 = 0
+        self.encoder_vel_1 = 0
+        self.encoder_vel_2 = 0
         return
 
     # Entry action
     def entry(self):
+        print("ENTRY-------------------------------------------------------------------------------------------------------------------------")
         self.status.leds[2].on()  # Red LED on
+        self.final_positions = [-0.25, 1]
+        self.trajectory = vel_trajectory(self.final_positions, t_step=self.status.t_step)
+        self.trajectory_1 = self.trajectory[:,0]
+        self.trajectory_2 = self.trajectory[:,1]
+
         return
 
     # Run action
@@ -242,143 +258,189 @@ class Moving(StateActionBase):
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
-        # Compute velocity (turns/s)
-        encoder_vel_1 = (encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.controller_1.t_step
-        encoder_vel_2 = (encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.controller_2.t_step
-        self.prev_enc_1 = encoder_turns_1
-        self.prev_enc_2 = encoder_turns_2
+    #
+    #     # Compute velocity (turns/s)
 
-        # --- EMG input to desired velocity mapping ---
+    #
+    #
+    #
+    #     # --- EMG input to desired velocity mapping ---
+    #
+    #     max_vel = 0.5  # turns/s
+    #
+    #     desired_vel_1 = 0
+    #     desired_vel_2 = 0
+    #
+    #     pwm_1 = 0
+    #     pwm_2 = 0
+    #
+    #     if isRisingEdge(self.status.emg_1_state, 0.67):
+    #         pwm_1 = 0.6
+    #         dt = time.time() - self.last_pulse_time_1
+    #
+    #         # get adaptive limits (fallback to defaults if not calibrated)
+    #         min_gap = getattr(self.status, "double_pump_min", 0.3)
+    #         max_gap = getattr(self.status, "double_pump_max", 1.0)
+    #
+    #         if min_gap < dt < max_gap:
+    #             # Valid double-pump detected
+    #             self.direction_1 = 1 - self.direction_1
+    #             self.last_pulse_time_1 = time.time()
+    #             print(f"DIRECTION 1 CHANGED! Δt={dt:.2f}s -----------------------------")
+    #         else:
+    #             # record first pump
+    #             self.last_pulse_time_1 = time.time()
+    #
+    #         desired_vel_1 = self.status.enveloppe_1_n
+    #
+    #     elif isFallingEdge(self.status.emg_1_state):
+    #         desired_vel_1 = 0
+    #
+    #         # --- ADAPTIVE double-pump detection for EMG2 ---
+    #     if isRisingEdge(self.status.emg_2_state, 0.67):
+    #         pwm_2 = 0.3
+    #         dt = time.time() - self.last_pulse_time_2
+    #
+    #         min_gap = self.status.double_pump_min
+    #         max_gap = self.status.double_pump_max
+    #         if min_gap < dt < max_gap:
+    #             self.direction_2 = 1 - self.direction_2
+    #             print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------------------------------------------")
+    #
+    #         self.last_pulse_time_2 = time.time()
+    #         desired_vel_2 = self.status.enveloppe_2_n
+    #
+    #     elif isFallingEdge(self.status.emg_2_state):
+    #         desired_vel_2 = 0
+    #
+    #     # --- Velocity control error ---
+    #     error_1 = desired_vel_1 - encoder_vel_1
+    #     error_2 = desired_vel_2 - encoder_vel_2
+    #
+    #     # --- Compute control output (PWM and direction) ---
+    #     garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
+    #     garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
+    #     self.motor_pwm_2 = self.motor_pwm_2/0.3 #0.3 for gear ratio rack and pinion
+    #
+    #     # --- Apply motor commands ---
+    #     # Limiting the rotation form -pi/2 to pi/2
 
-        max_vel = 0.5  # turns/s
-
-        desired_vel_1 = 0
-        desired_vel_2 = 0
-
-        pwm_1 = 0
-        pwm_2 = 0
-
-        if isRisingEdge(self.status.emg_1_state, 0.67):
-            pwm_1 = 0.6
-            dt = time.time() - self.last_pulse_time_1
-
-            # get adaptive limits (fallback to defaults if not calibrated)
-            min_gap = getattr(self.status, "double_pump_min", 0.3)
-            max_gap = getattr(self.status, "double_pump_max", 1.0)
-
-            if min_gap < dt < max_gap:
-                # Valid double-pump detected
-                self.direction_1 = 1 - self.direction_1
-                self.last_pulse_time_1 = time.time()
-                print(f"DIRECTION 1 CHANGED! Δt={dt:.2f}s -----------------------------")
-            else:
-                # record first pump
-                self.last_pulse_time_1 = time.time()
-
-            desired_vel_1 = self.status.enveloppe_1_n
-
-        elif isFallingEdge(self.status.emg_1_state):
-            desired_vel_1 = 0
-
-            # --- ADAPTIVE double-pump detection for EMG2 ---
-        if isRisingEdge(self.status.emg_2_state, 0.67):
-            pwm_2 = 0.3
-            dt = time.time() - self.last_pulse_time_2
-
-            min_gap = self.status.double_pump_min
-            max_gap = self.status.double_pump_max
-            if min_gap < dt < max_gap:
-                self.direction_2 = 1 - self.direction_2
-                print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------------------------------------------")
-
-            self.last_pulse_time_2 = time.time()
-            desired_vel_2 = self.status.enveloppe_2_n
-
-        elif isFallingEdge(self.status.emg_2_state):
-            desired_vel_2 = 0
-
-        # --- Velocity control error ---
-        error_1 = desired_vel_1 - encoder_vel_1
-        error_2 = desired_vel_2 - encoder_vel_2
-
-        # --- Compute control output (PWM and direction) ---
-        garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
-        garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
-        self.motor_pwm_2 = self.motor_pwm_2/0.3 #0.3 for gear ratio rack and pinion
-
-        # --- Apply motor commands ---
-        # Limiting the rotation form -pi/2 to pi/2
 
 
-        if -0.25 < encoder_turns_1 < 0.25:
-            #approaching positive limit
-            if self.direction_1 == 0 and encoder_turns_1 > 0.2:
-                adjusted_pwm_1 = max(0, pwm_1 * (0.25 - encoder_turns_1)/0.05)
-                self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
-                print("slowing down")
-            #approaching negative limit
-            elif self.direction_1 == 1 and encoder_turns_1 < -0.2:
-                adjusted_pwm_1 = max(0, pwm_1 * (0.25 + encoder_turns_1)/0.05)
-                self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
-                print("slowing down")
-            else:
-                self.status.motor_1.step(self.direction_1, self.motor_pwm_1)
+        self.status.serial.set(0, self.encoder_vel_1)
+        self.status.serial.set(1, self.trajectory_1[self.counter])
+        self.status.serial.set(2, self.trajectory_error_1)
+        self.status.serial.set(3, self.encoder_vel_2)
+        self.status.serial.set(4, self.trajectory_2[self.counter])
+        self.status.serial.set(5, self.trajectory_error_2)
+        self.status.serial.send()
 
-        elif encoder_turns_1 <= -0.25 and self.direction_1 == 0:
-            self.status.motor_1.step(self.direction_1, pwm_1)
-            print("Limito neg")
-        elif encoder_turns_1 >= 0.25 and self.direction_1 == 1:
-            self.status.motor_1.step(self.direction_1, pwm_1)
-            print("Limito pos")
+        print(len(self.trajectory) - 1)
+        if self.counter < len(self.trajectory) - 1:
+
+            self.encoder_vel_1 = (encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.t_step
+            self.encoder_vel_2 = (encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.t_step
+            self.prev_enc_1 = encoder_turns_1
+            self.prev_enc_2 = encoder_turns_2
+
+            self.trajectory_error_1 = self.trajectory_1[self.counter] - self.encoder_vel_1
+            self.trajectory_error_2 = self.trajectory_2[self.counter] - self.encoder_vel_2
+
+            direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
+            direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
+
+            direction_2 = 1 - direction_2
+
+            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_2.step(direction_2, pwm_2)
+            self.counter += 1
+
+
         else:
-            self.status.motor_1.step(self.direction_1, 0)
-        #self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
+            error_1 = self.final_positions[0] - encoder_turns_1
+            error_2 = self.final_positions[1] - encoder_turns_2
 
-        # Limiting the translation form 0 to 2.2
-        if 0 <= encoder_turns_1 < 2.2:
+            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
 
-            #approaching positive limit
-            if self.direction_2 == 0 and encoder_turns_2 > 2.0:
-                adjusted_pwm_2 = max(0, pwm_2 * (0.25 - encoder_turns_2)/0.05)
-                self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
-                print("slowing down")
-            #approaching negative limit
-            elif self.direction_2 == 1 and encoder_turns_2 < 0.2:
-                adjusted_pwm_2 = max(0, pwm_2 * (0.25 + encoder_turns_2)/0.05)
-                self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
-                print("slowing down")
-            else:
-                self.status.motor_2.step(self.direction_2, self.motor_pwm_2)
+            direction_2 = 1 - direction_2
 
-        elif encoder_turns_2 <= 0 and self.direction_2 == 0:
-            self.status.motor_2.step(self.direction_2, pwm_2)
-            print("Limito neg")
-        elif encoder_turns_2 >= 2.2 and self.direction_2 == 1:
-            self.status.motor_2.step(self.direction_2, pwm_2)
-            print("Limito pos")
-        else:
-            self.status.motor_2.step(self.direction_2, 0)
+            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_2.step(direction_2, pwm_2)
+
+
+        gstring = (
+            f"State: Moving  |  Controller error 1: {self.trajectory_error_1:.4f}   |   Desired value 1: {self.trajectory_1[self.counter]:.4f}  |   Real value 1: {encoder_turns_1:.4f}")
+        fstring = (
+            f"State: Moving  |    Controller error 2: {self.trajectory_error_2:.4f}   |   Desired value 2: {self.trajectory_2[self.counter]:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+        print(gstring)
+        print(fstring)
+
+
+        # if -0.25 < encoder_turns_1 < 0.25:
+        #     #approaching positive limit
+        #     if self.direction_1 == 0 and encoder_turns_1 > 0.2:
+        #         adjusted_pwm_1 = max(0, pwm_1 * (0.25 - encoder_turns_1)/0.05)
+        #         self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
+        #         print("slowing down")
+        #     #approaching negative limit
+        #     elif self.direction_1 == 1 and encoder_turns_1 < -0.2:
+        #         adjusted_pwm_1 = max(0, pwm_1 * (0.25 + encoder_turns_1)/0.05)
+        #         self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
+        #         print("slowing down")
+        #     else:
+        #         self.status.motor_1.step(self.direction_1, self.motor_pwm_1)
+        #
+        # elif encoder_turns_1 <= -0.25 and self.direction_1 == 0:
+        #     self.status.motor_1.step(self.direction_1, pwm_1)
+        #     print("Limito neg")
+        # elif encoder_turns_1 >= 0.25 and self.direction_1 == 1:
+        #     self.status.motor_1.step(self.direction_1, pwm_1)
+        #     print("Limito pos")
+        # else:
+        #     self.status.motor_1.step(self.direction_1, 0)
+        # #self.status.motor_1.step(self.motor_direction_1, self.motor_pwm_1)
+        #
+        # # Limiting the translation form 0 to 2.2
+        # if 0 <= encoder_turns_1 < 2.2:
+        #
+        #     #approaching positive limit
+        #     if self.direction_2 == 0 and encoder_turns_2 > 2.0:
+        #         adjusted_pwm_2 = max(0, pwm_2 * (0.25 - encoder_turns_2)/0.05)
+        #         self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
+        #         print("slowing down")
+        #     #approaching negative limit
+        #     elif self.direction_2 == 1 and encoder_turns_2 < 0.2:
+        #         adjusted_pwm_2 = max(0, pwm_2 * (0.25 + encoder_turns_2)/0.05)
+        #         self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
+        #         print("slowing down")
+        #     else:
+        #         self.status.motor_2.step(self.direction_2, self.motor_pwm_2)
+        #
+        # elif encoder_turns_2 <= 0 and self.direction_2 == 0:
+        #     self.status.motor_2.step(self.direction_2, pwm_2)
+        #     print("Limito neg")
+        # elif encoder_turns_2 >= 2.2 and self.direction_2 == 1:
+        #     self.status.motor_2.step(self.direction_2, pwm_2)
+        #     print("Limito pos")
+        # else:
+        #     self.status.motor_2.step(self.direction_2, 0)
 
 
         # --- Logging / debug ---
         # Print PWM to serial (PuTTy or Tera Term)
-        gstring = (
-            f"State: Moving  |   Direction 1: {self.direction_1} | Input PWM 1: {self.motor_pwm_1:.4f} |   Controller error 1: {error_1:.4f}   |   Desired value 1: {desired_vel_1:.4f}  |  Real velocity 1: {encoder_vel_1:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
-        fstring = (
-            f"State: Moving  |   Direction 2: {self.direction_2} | Input PWM 2: {self.motor_pwm_2:.4f} |   Controller error 2: {error_2:.4f}   |   Desired value 2: {desired_vel_2:.4f}  |  Real velocity 2: {encoder_vel_2:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
-        print(gstring)
-        print(fstring)
+
 
             # Plot Desired value | Real value | Error in uscope
-        self.status.serial.set(0, self.status.emg_1_state)
-        self.status.serial.set(1, encoder_turns_1)
-        self.status.serial.set(2, self.status.emg_1_state - encoder_turns_1)
-
-        self.status.serial.set(3, self.status.emg_2_state)
-        self.status.serial.set(4, encoder_turns_2)
-        self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
-
-        self.status.serial.send()
+        # self.status.serial.set(0, self.status.emg_1_state)
+        # self.status.serial.set(1, encoder_turns_1)
+        # self.status.serial.set(2, self.status.emg_1_state - encoder_turns_1)
+        #
+        # self.status.serial.set(3, self.status.emg_2_state)
+        # self.status.serial.set(4, encoder_turns_2)
+        # self.status.serial.set(5, self.status.emg_2_state - encoder_turns_2)
+        #
+        # self.status.serial.send()
 
 
 

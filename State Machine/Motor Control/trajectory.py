@@ -49,7 +49,7 @@ def vel_trajectory(final_pos,t_step,return_time=3):
                     - (60 * final_pos[0] / (return_time**4)) * (t**3)
                     + (30 * final_pos[0] / (return_time**5)) * (t**4))
 
-        q1_des.append((30 * final_pos[1] / (return_time**3)) * (t**2) 
+        q2_des.append((30 * final_pos[1] / (return_time**3)) * (t**2)
                     - (60 * final_pos[1] / (return_time**4)) * (t**3)
                     + (30 * final_pos[1] / (return_time**5)) * (t**4))
 
