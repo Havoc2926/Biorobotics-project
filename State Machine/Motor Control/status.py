@@ -55,6 +55,9 @@ class Status(object):
         self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=0.8, d_gain=1.95)
         self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=1.0, d_gain=1.95)
 
+        self.velocity_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=50.06, i_gain=0.0, d_gain=0.0375)
+        self.velocity_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=50.06, i_gain=0.0, d_gain=0.0375)
+
         self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2, pin_pwm=Pins.MOTORPWM_2, pwm_frequency=100)
         self.controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
 

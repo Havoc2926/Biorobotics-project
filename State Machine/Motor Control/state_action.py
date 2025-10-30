@@ -5,7 +5,7 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
-from home_trajectory import home_trajectory
+from trajectory import home_trajectory
 import time
 import ulab
 from ulab import numpy as np
