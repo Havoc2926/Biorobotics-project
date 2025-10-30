@@ -29,10 +29,10 @@ def home_trajectory(current_pos,t_step,return_time=3):
 
     return trajectory
 
-def vel_trajectory(current_pos,t_step,return_time=3):
+def vel_trajectory(final_pos,t_step,return_time=3):
     """
     INPUTS
-        current_pos is a list containing the current q1 and q2 encoder positions [q1, q2]
+        final_pos is a list containing the final desired q1 and q2 encoder positions [q1, q2]
         ticker_frequency is the frequency of the main ticker
         return_time is the time in second in which the end effector should return to home position
 
@@ -45,13 +45,13 @@ def vel_trajectory(current_pos,t_step,return_time=3):
     q2_des = []
 
     for t in time_array:
-        q1_des.append(current_pos[0] - (10 * current_pos[0] / (return_time**3)) * (t**3) +
-                    (15 * current_pos[0] / (return_time**4)) * (t**4) -
-                    (6 * current_pos[0] / (return_time**5)) * (t**5))
+        q1_des.append((30 * final_pos[0] / (return_time**3)) * (t**2) 
+                    - (60 * final_pos[0] / (return_time**4)) * (t**3)
+                    + (30 * final_pos[0] / (return_time**5)) * (t**4))
 
-        q2_des.append(current_pos[1] - (10 * current_pos[1] / (return_time**3)) * (t**3) +
-                    (15 * current_pos[1] / (return_time**4)) * (t**4) -
-                    (6 * current_pos[1] / (return_time**5)) * (t**5))
+        q1_des.append((30 * final_pos[1] / (return_time**3)) * (t**2) 
+                    - (60 * final_pos[1] / (return_time**4)) * (t**3)
+                    + (30 * final_pos[1] / (return_time**5)) * (t**4))
 
     trajectory = np.array([[q1, q2] for q1, q2 in zip(q1_des, q2_des)])
 
