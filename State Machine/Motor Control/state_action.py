@@ -35,6 +35,15 @@ class StateActionBase(object):
     def exit(self):
         return
 
+    @property
+    def encoder_turns_1(self):
+        return self.status.encoder_1.counter() / (64 * 131.25)
+
+    @property
+    def encoder_turns_2(self):
+        return self.status.encoder_2.counter() / (64 * 131.25)
+
+
 
 # Waiting actions:
 class Waiting(StateActionBase):
@@ -49,22 +58,17 @@ class Waiting(StateActionBase):
     # Entry Action
     def entry(self):
         self.status.leds[0].on()  # Green LED on
-        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
-        encoder_positions = [encoder_turns_1, encoder_turns_2]
-        self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
+        encoder_positions = [self.encoder_turns_1, self.encoder_turns_2]
 
-
+        self.trajectory = home_trajectory(current_pos=encoder_positions, final_pos=(0,0), t_step=self.status.t_step) #Generate trajectory from current position to home position
         return
 
     # Run action
     def run(self):
         # PWM = 0
 
-        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
-        #
+        encoder_turns_1, encoder_turns_2 = self.encoder_turns_1, self.encoder_turns_2
         print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
 
         if not (abs(encoder_turns_1) < 0.01 and abs(encoder_turns_2) < 0.01):
@@ -134,15 +138,12 @@ class Reading(StateActionBase):
     # Run action
     def run(self):
         self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
-        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-
         self.status.motor_2.step(0, 0)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
 
         gstring = (
-            f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+            f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {self.encoder_turns_1:.4f}")
         fstring = (
-            f"State: Reading  |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Reading  |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {self.encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 
@@ -205,9 +206,6 @@ class Reading(StateActionBase):
             self.calibration_started = False
 
         #Calibrate maximum enveloppe values
-
-
-
         return
 
     # Guard action
@@ -247,8 +245,8 @@ class Moving(StateActionBase):
         print("ENTRY-------------------------------------------------------------------------------------------------------------------------")
         self.status.leds[2].on()  # Red LED on
         self.final_positions = [-0.25, 1]
-        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_1, encoder_turns_2 = self.encoder_turns_1, self.encoder_turns_2
+
         self.trajectory = ee_vel_trajectory(starting_pos=[-0.3, 0.3], final_pos=[0.3, 0.3], current_pos = [encoder_turns_1, encoder_turns_2], t_step=self.status.t_step)
         self.trajectory_1 = self.trajectory[:,0]
         self.trajectory_2 = self.trajectory[:,1]
@@ -258,8 +256,7 @@ class Moving(StateActionBase):
     # Run action
     def run(self):
     # Encoder position (in turns)
-        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_1, encoder_turns_2 = self.encoder_turns_1, self.encoder_turns_2
 
     #
     #     # Compute velocity (turns/s)
@@ -462,7 +459,6 @@ class Moving(StateActionBase):
 
     def exit(self):
         self.status.leds[2].off()  # Red LED off
-
 
 
 def isRisingEdge(emg_value, threshold =0.4):

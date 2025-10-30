@@ -2,7 +2,7 @@ import ulab
 from ulab import numpy as np
 
 
-def home_trajectory(current_pos, final_pos=(0,0), t_step, return_time=3):
+def home_trajectory(current_pos, final_pos, t_step, return_time=3):
     """
     Generate a smooth *position trajectory* that moves each joint 
     from its current position to a specified home/final position.
