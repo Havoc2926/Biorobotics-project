@@ -5,10 +5,11 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
-from trajectory import home_trajectory, vel_trajectory
+from trajectory import home_trajectory, vel_trajectory, ee_vel_trajectory
 import time
 import ulab
 from ulab import numpy as np
+from kinematics import *
 
 
 
@@ -246,7 +247,9 @@ class Moving(StateActionBase):
         print("ENTRY-------------------------------------------------------------------------------------------------------------------------")
         self.status.leds[2].on()  # Red LED on
         self.final_positions = [-0.25, 1]
-        self.trajectory = vel_trajectory(self.final_positions, t_step=self.status.t_step)
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        self.trajectory = ee_vel_trajectory(starting_pos=[-0.3, 0.3], final_pos=[0.3, 0.3], current_pos = [encoder_turns_1, encoder_turns_2], t_step=self.status.t_step)
         self.trajectory_1 = self.trajectory[:,0]
         self.trajectory_2 = self.trajectory[:,1]
 
@@ -325,15 +328,22 @@ class Moving(StateActionBase):
     #     # --- Apply motor commands ---
     #     # Limiting the rotation form -pi/2 to pi/2
 
+        joint_vels = joint_velocities_from_end_velocity(encoder_turns_1=encoder_turns_1, encoder_turns_2=encoder_turns_2, p_dot=self.trajectory[self.counter])
 
+        self.trajectory_1 = joint_vels[0]
+        self.trajectory_2 = joint_vels[1]
 
         self.status.serial.set(0, self.encoder_vel_1)
-        self.status.serial.set(1, self.trajectory_1[self.counter])
+        self.status.serial.set(1, self.trajectory_1)
         self.status.serial.set(2, self.trajectory_error_1)
         self.status.serial.set(3, self.encoder_vel_2)
-        self.status.serial.set(4, self.trajectory_2[self.counter])
+        self.status.serial.set(4, self.trajectory_2)
         self.status.serial.set(5, self.trajectory_error_2)
         self.status.serial.send()
+
+
+
+
 
         print(len(self.trajectory) - 1)
         if self.counter < len(self.trajectory) - 1:
@@ -343,36 +353,36 @@ class Moving(StateActionBase):
             self.prev_enc_1 = encoder_turns_1
             self.prev_enc_2 = encoder_turns_2
 
-            self.trajectory_error_1 = self.trajectory_1[self.counter] - self.encoder_vel_1
-            self.trajectory_error_2 = self.trajectory_2[self.counter] - self.encoder_vel_2
+            self.trajectory_error_1 = self.trajectory_1 - self.encoder_vel_1
+            self.trajectory_error_2 = self.trajectory_2 - self.encoder_vel_2
 
             direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
             direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
 
-            direction_2 = 1 - direction_2
+            direction_2 = direction_2
 
             self.status.motor_1.step(direction_1, pwm_1)
             self.status.motor_2.step(direction_2, pwm_2)
             self.counter += 1
 
 
-        else:
-            error_1 = self.final_positions[0] - encoder_turns_1
-            error_2 = self.final_positions[1] - encoder_turns_2
-
-            direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
-            direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
-
-            direction_2 = 1 - direction_2
-
-            self.status.motor_1.step(direction_1, pwm_1)
-            self.status.motor_2.step(direction_2, pwm_2)
+       # else:
+            # error_1 = self.final_positions[0] - encoder_turns_1
+            # error_2 = self.final_positions[1] - encoder_turns_2
+            #
+            # direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+            # direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+            #
+            # direction_2 = direction_2
+            #
+            # self.status.motor_1.step(direction_1, pwm_1)
+            # self.status.motor_2.step(direction_2, pwm_2)
 
 
         gstring = (
-            f"State: Moving  |  Controller error 1: {self.trajectory_error_1:.4f}   |   Desired value 1: {self.trajectory_1[self.counter]:.4f}  |   Real value 1: {encoder_turns_1:.4f}")
+            f"State: Moving  |  Controller error 1: {self.trajectory_error_1:.4f}   |   Desired value 1: {self.trajectory_1:.4f}  |   Real value 1: {encoder_turns_1:.4f}")
         fstring = (
-            f"State: Moving  |    Controller error 2: {self.trajectory_error_2:.4f}   |   Desired value 2: {self.trajectory_2[self.counter]:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Moving  |    Controller error 2: {self.trajectory_error_2:.4f}   |   Desired value 2: {self.trajectory_2:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 

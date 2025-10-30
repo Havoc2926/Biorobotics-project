@@ -1,27 +1,31 @@
 import ulab
 from ulab import numpy as np
-    
-def Rz(theta):
-    """2D rotation matrix about z by theta"""
-    c = np.cos(theta)
-    s = np.sin(theta)
-    return np.array([[c, -s],
-                     [s,  c]])
-    
-def jacobian(theta, L, r=(0, 0)):
+
+pinion_radius = 0.025
+
+def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, r=(0, 0)):
     """
-    2x2 Jacobian: p_dot = J * [theta_dot, L_dot]^T
+    Compute [theta_dot, L_dot] from desired end-effector velocity p_dot
+    Safely handles near-zero q2 and singular configurations.
     """
-    r_vec = np.array([r[0] + L, r[1]])
-    R = Rz(theta)
-    S = np.array([[0, -1],
-                  [1,  0]])
-    J_theta = R @ (S @ r_vec)
-    J_L = R @ np.array([1.0, 0.0])
-    return np.column_stack((J_theta, J_L))
-    
-def joint_velocities_from_end_velocity(theta, L, p_dot, r=(0, 0)): #current theta, curr L, p_dot: desired end-effector velocity, r: offset
-    J = jacobian(theta, L, r)
-    if np.linalg.matrix_rank(J) < 2:
-        raise ValueError("Jacobian singular at this pose.")
-    return np.linalg.solve(J, p_dot)
+    # Convert encoder turns to joint variables
+    q1 = encoder_turns_1 * 2 * np.pi
+    q2 = 2 * np.pi * pinion_radius * encoder_turns_2
+
+    # Compute auxiliary term
+
+    # Add small epsilon to prevent division by zero
+    eps = 1e-3
+    if abs(q2) < eps:
+        q2 = eps
+
+
+    # Build inverse Jacobian
+    inverse_jacobian_raw = np.array([
+        [ (-np.sin(q1) / q2),   (np.cos(q1) / q2) ],
+        [ (np.cos(q1)),          (np.sin(q1))        ]
+    ])
+
+    # Use np.dot instead of @ for ulab compatibility
+    result = np.dot(inverse_jacobian_raw, p_dot)
+    return result

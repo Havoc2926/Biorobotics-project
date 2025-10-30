@@ -28,6 +28,8 @@ class Status(object):
         self.current_state = States.WAITING  # Starting state is waiting
         self.button_state = False  # Starting button state is false
 
+        self.pinion_radius = 0.025  # Pinion radius in meters
+
         # Define LEDS using pyb LED module
         self.leds = [
             LED(1),  # green
@@ -156,7 +158,7 @@ class Pins(object):
     ENCODER_FALLING_2 = "D1"  # Encoder falling pin
 
     ## Ticker frequency
-    ticker_frequency = 200  # Hz
+    ticker_frequency = 100  # Hz
 
     ## Calibration time
     calibration_time = 0.5  # Minutes
