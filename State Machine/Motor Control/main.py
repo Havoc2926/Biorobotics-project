@@ -10,6 +10,7 @@ sm = StateMachine()
 
 
 # Run step function of sm (state machine) every time ticker ticks (100 Hz)
+
 def callback_function():
     sm.step()
     return
@@ -18,3 +19,4 @@ def callback_function():
 # Initialize and start ticker
 ticker = Ticker(1, Pins.ticker_frequency, callback_function)
 ticker.start()
+

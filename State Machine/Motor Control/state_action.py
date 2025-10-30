@@ -42,6 +42,7 @@ class Waiting(StateActionBase):
         super().__init__(status)  # Init function is the same as init function of base class (StateActionBase)
         self.counter = 0
         self.trajectory = np.zeros((2,2))
+        self.startTime = time.time()
         return
 
     # Entry Action
@@ -53,22 +54,19 @@ class Waiting(StateActionBase):
         encoder_positions = [encoder_turns_1, encoder_turns_2]
         self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
 
-        self.status.logger.flush()
 
         return
 
     # Run action
     def run(self):
         # PWM = 0
-        self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
-        self.status.motor_2.step(0, 0)  # Set motor PWM and direction to 0
 
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
-
+        #
         print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
 
-        if not (abs(encoder_turns_1) < 0.008 and abs(encoder_turns_2) < 0.008):
+        if not (abs(encoder_turns_1) < 0.01 and abs(encoder_turns_2) < 0.01):
             if self.counter < len(self.trajectory) - 1:
                 error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
                 error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
@@ -76,7 +74,7 @@ class Waiting(StateActionBase):
                 direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
                 direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
 
-                direction_2 = 1 - direction_2
+                direction_2 = 1- direction_2
 
                 self.status.motor_1.step(direction_1, pwm_1)
                 self.status.motor_2.step(direction_2, pwm_2)
@@ -89,11 +87,14 @@ class Waiting(StateActionBase):
                 direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
                 direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
 
-                direction_2 = 1 - direction_2
+                direction_2 = 1- direction_2
 
                 self.status.motor_1.step(direction_1, pwm_1)
                 self.status.motor_2.step(direction_2, pwm_2)
 
+        else:
+            self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
+            self.status.motor_2.step(0, 0)  # Set motor PWM and direction to 0
 
         return
 
@@ -117,6 +118,7 @@ class Reading(StateActionBase):
         self.pump_times = []
         self.last_pump_time = 0
         self.calibration_started = False
+        self.median_dt = 0
         return
 
     # Entry action
@@ -145,6 +147,11 @@ class Reading(StateActionBase):
 
         self.status.serial.set(0, self.status.emg_1.read())
         self.status.serial.set(1, self.status.emg_2.read())
+        self.status.serial.set(2, 0)
+        self.status.serial.set(3, 0)
+        self.status.serial.set(4, 0)
+
+        self.status.serial.send()
 
 
         self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
@@ -152,35 +159,49 @@ class Reading(StateActionBase):
 
         self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
         print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
+        print(f"last_pump_time:{self.last_pump_time}")
+        print(f"pump_times:{self.pump_times}")
+        print(f"median dt:{self.median_dt}")
 
         # --- NEW: Adaptive timing calibration logic ---
         current_time = time.time()
+        print(f"double_pump_min: {self.status.double_pump_min} | double_pump_max: {self.status.double_pump_max}")
         # Simple rising-edge detect for EMG1 (you can mirror for EMG2 if needed)
         #self.status.logger.log("Logging started.")
-        if isRisingEdge(self.status.emg_1_state, 0.67):
-            if self.last_pump_time == 0:
-                self.last_pump_time = current_time
-                print("pump detected!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                self.status.logger.log("Pump detected!")
-            else:
-                dt = current_time - self.last_pump_time
-                self.last_pump_time = current_time
-                #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
-                # Only count intervals that are reasonable (0.2–2 s)
-                if 0.2 < dt < 1.0:
-                    self.pump_times.append(dt)
-                    print(f"Pump interval recorded: {dt:.2f}s!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                    self.status.logger.log(f"Pump interval recorded: {dt:.2f}s")
+        if self.status.maxEnveloppe_1 > 0.04:
+            if isRisingEdge(self.status.emg_1_state, 0.4):
+                self.status.serial.set(2, 1)
+                self.status.serial.send()
+                if self.last_pump_time == 0:
+                    self.last_pump_time = current_time
 
-                    # After collecting enough samples, calculate adaptive timing
-                    if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
-                        median_dt = np.median(self.pump_times)
-                        # store adaptive limits in status for use in Moving.run()
-                        self.status.double_pump_min = 0.5 * median_dt
-                        self.status.double_pump_max = 1.5 * median_dt
-                        print(f"Adaptive double-pump timing calibrated! Median: {median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
-                        self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
-                        self.calibration_started = False
+                    print("pump detected!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+                    #self.status.logger.log("Pump detected!")
+                else:
+                    self.status.serial.set(3, 1)
+                    self.status.serial.send()
+                    dt = current_time - self.last_pump_time
+                    self.last_pump_time = current_time
+                    #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
+                    # Only count intervals that are reasonable (0.2–2 s)
+                    if 0.2 < dt < 3.0:
+                        self.pump_times.append(dt)
+                        print(f"Pump interval recorded: {dt:.2f}s!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+                        self.status.serial.set(2, 1)
+                        self.status.serial.send()
+                        #self.status.logger.log(f"Pump interval recorded: {dt:.2f}s")
+
+                        # After collecting enough samples, calculate adaptive timing
+        if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
+            self.median_dt = np.mean(self.pump_times)
+            # store adaptive limits in status for use in Moving.run()
+            self.status.double_pump_min = 0.5 * self.median_dt
+            self.status.double_pump_max = 1.5 * self.median_dt
+            print(f"Adaptive double-pump timing calibrated! Median: {self.median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
+            self.status.serial.set(4, self.median_dt)
+            self.status.serial.send()
+            #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
+            self.calibration_started = False
 
         #Calibrate maximum enveloppe values
 
@@ -204,15 +225,15 @@ class Moving(StateActionBase):
     # Initialize
     def __init__(self, status):
         super().__init__(status)
+        self.direction_1 = 0
+        self.last_pulse_time_1 = 0
+        self.direction_2 = 1
+        self.last_pulse_time_2 = 0
         return
 
     # Entry action
     def entry(self):
         self.status.leds[2].on()  # Red LED on
-        self.direction_1 = 0
-        self.last_pulse_time_1 = 0
-        self.direction_2 = 0
-        self.last_pulse_time_2 = 0
         return
 
     # Run action
@@ -238,7 +259,7 @@ class Moving(StateActionBase):
         pwm_2 = 0
 
         if isRisingEdge(self.status.emg_1_state, 0.67):
-            pwm_1 = 0.3
+            pwm_1 = 0.6
             dt = time.time() - self.last_pulse_time_1
 
             # get adaptive limits (fallback to defaults if not calibrated)
@@ -254,7 +275,7 @@ class Moving(StateActionBase):
                 # record first pump
                 self.last_pulse_time_1 = time.time()
 
-            desired_vel_1 = self.status.enveloppe_1
+            desired_vel_1 = self.status.enveloppe_1_n
 
         elif isFallingEdge(self.status.emg_1_state):
             desired_vel_1 = 0
@@ -264,17 +285,14 @@ class Moving(StateActionBase):
             pwm_2 = 0.3
             dt = time.time() - self.last_pulse_time_2
 
-            min_gap = getattr(self.status, "double_pump_min", 0.3)
-            max_gap = getattr(self.status, "double_pump_max", 1.0)
-
+            min_gap = self.status.double_pump_min
+            max_gap = self.status.double_pump_max
             if min_gap < dt < max_gap:
                 self.direction_2 = 1 - self.direction_2
-                self.last_pulse_time_2 = time.time()
-                print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------")
-            else:
-                self.last_pulse_time_2 = time.time()
+                print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------------------------------------------")
 
-            desired_vel_2 = self.status.enveloppe_2
+            self.last_pulse_time_2 = time.time()
+            desired_vel_2 = self.status.enveloppe_2_n
 
         elif isFallingEdge(self.status.emg_2_state):
             desired_vel_2 = 0
@@ -293,7 +311,6 @@ class Moving(StateActionBase):
 
 
         if -0.25 < encoder_turns_1 < 0.25:
-
             #approaching positive limit
             if self.direction_1 == 0 and encoder_turns_1 > 0.2:
                 adjusted_pwm_1 = max(0, pwm_1 * (0.25 - encoder_turns_1)/0.05)
@@ -305,7 +322,7 @@ class Moving(StateActionBase):
                 self.status.motor_1.step(self.direction_1, adjusted_pwm_1)
                 print("slowing down")
             else:
-                self.status.motor_1.step(self.direction_1, pwm_1)
+                self.status.motor_1.step(self.direction_1, self.motor_pwm_1)
 
         elif encoder_turns_1 <= -0.25 and self.direction_1 == 0:
             self.status.motor_1.step(self.direction_1, pwm_1)
@@ -331,7 +348,7 @@ class Moving(StateActionBase):
                 self.status.motor_2.step(self.direction_2, adjusted_pwm_2)
                 print("slowing down")
             else:
-                self.status.motor_2.step(self.direction_2, pwm_2)
+                self.status.motor_2.step(self.direction_2, self.motor_pwm_2)
 
         elif encoder_turns_2 <= 0 and self.direction_2 == 0:
             self.status.motor_2.step(self.direction_2, pwm_2)

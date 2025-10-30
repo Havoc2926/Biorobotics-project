@@ -6,7 +6,7 @@ from motor import Motor
 from controller import PIDController, Controller
 from filter import filter
 import time as time
-from Logger import BufferedLogger
+
 
 # from main import ticker_frequency
 
@@ -21,6 +21,10 @@ class States(object):
 class Status(object):
     # Initialize
     def __init__(self):
+        self.double_pump_max = 0
+        self.double_pump_min = 0
+
+
         self.current_state = States.WAITING  # Starting state is waiting
         self.button_state = False  # Starting button state is false
 
@@ -45,12 +49,14 @@ class Status(object):
         self.motor_1 = Motor(pin_direction=Pins.DIRECTION_1, pin_pwm=Pins.MOTORPWM_1, pwm_frequency=100)
         self.controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
 
-        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
-        self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
+        # self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
+        # self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
+
+        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=0.8, d_gain=1.95)
+        self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=1.0, d_gain=1.95)
 
         self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2, pin_pwm=Pins.MOTORPWM_2, pwm_frequency=100)
         self.controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
-
 
         self.HP_5_emg1 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)
         self.HP_5_emg2 = filter(-1.4190, 0.5533, 0.7431, -1.4861, 0.7431)
@@ -74,15 +80,13 @@ class Status(object):
 
         self.lastBlueButtonPressTime = 0
         self.currentTime = 0
-        self.logger = BufferedLogger()
 
         return
 
     # Update sensor function, executed every time step
     def update_sensors(self):
         
-        double_pin_max = 0
-        double_pin_min = 0
+
 
         if self.lastBlueButtonPressTime == 0:
             self.lastBlueButtonPressTime = time.time()
