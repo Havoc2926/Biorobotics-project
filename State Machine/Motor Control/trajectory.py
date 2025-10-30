@@ -2,90 +2,82 @@ import ulab
 from ulab import numpy as np
 
 
-
-def home_trajectory(current_pos, t_step, return_time=3):
+def home_trajectory(current_pos, final_pos=(0,0), t_step, return_time=3):
     """
-    Generates a smooth *position trajectory* for both joints to move 
-    from the current position to the home (zero) position over `return_time` seconds.
+    Generate a smooth *position trajectory* that moves each joint 
+    from its current position to a specified home/final position.
 
-    The trajectory follows a fifth-order (quintic) polynomial with normalized time (0→1),
-    ensuring zero initial and final velocity/acceleration (minimum-jerk motion).
+    The motion follows a quintic (5th-order) polynomial profile based 
+    on normalized time τ ∈ [0, 1], ensuring:
+        - Zero initial/final velocity
+        - Zero initial/final acceleration
+        → i.e., smooth, minimum-jerk motion
 
-    INPUTS
-    -------
+    Parameters
+    ----------
     current_pos : list [q1, q2]
         Current encoder positions for both joints.
+    final_pos : list [q1, q2], optional
+        Target/home position for both joints. Default = [0, 0].
     t_step : float
-        Time step between samples (in seconds).
-    return_time : float, optional (default=3)
-        Duration of the motion in seconds.
+        Sampling time step (in seconds).
+    return_time : float, optional
+        Total duration of the motion (seconds). Default = 3.
 
-    OUTPUTS
-    --------
+    Returns
+    -------
     trajectory : np.ndarray
-        Nx2 array, where each column represents the desired position trajectory
-        for joint 1 and joint 2 respectively.
+        Nx2 array of desired *joint positions*.
+        Each column corresponds to one joint.
     """
-    # Create normalized time array [0 → 1] over the motion duration
-    time_array_norm = np.linspace(0, 1, int((1 / t_step) * return_time))
-
-    # Extract current joint positions
-    q1 = current_pos[0]
-    q2 = current_pos[1]
-
     # Quintic polynomial coefficients for smooth position profile:
-    # q(t) = 1 - 10t^3 + 15t^4 - 6t^5
-    coefficients = [1, 0, 0, -10, 15, -6]
+    # q(τ) = 10τ³ - 15τ⁴ + 6τ⁵
+    coefficients = [0, 0, 10, -15, 6]
 
-    # Compute desired joint trajectories
-    q1_des = desired(coefficients, time_array_norm, q1)
-    q2_des = desired(coefficients, time_array_norm, q2)
+    # Generate desired joint trajectories using the base polynomial
+    q1_des = desired(coeffs=coefficients, t_step=t_step, t_return=return_time, start=start_pos[0], finish=final_pos[0])
+    q2_des = desired(coeffs=coefficients, t_step=t_step, t_return=return_time, start=start_pos[1], finish=final_pos[1])
 
-    # Stack both joint trajectories column-wise into a single 2D array
+    # Combine both joint trajectories into one 2D array
     trajectory = np.column_stack((q1_des, q2_des))
     return trajectory
 
 
 
-def vel_trajectory(final_pos, t_step, return_time=3):
+def vel_trajectory(start_pos, final_pos, t_step, return_time=3):
     """
-    Generates a smooth *velocity trajectory* for both joints that would 
-    drive the system from the start to the final position over `return_time` seconds.
+    Generate a smooth *velocity trajectory* between start and final joint positions.
 
-    The profile used corresponds to the *derivative* of a quintic position profile,
-    ensuring continuous and smooth acceleration with zero initial/final jerk.
+    The trajectory is the first derivative (with respect to time) 
+    of a quintic position polynomial. It ensures continuous velocity 
+    and acceleration with zero initial/final jerk.
 
-    INPUTS
-    -------
+    Parameters
+    ----------
+    start_pos : list [q1, q2]
+        Starting joint positions.
     final_pos : list [q1, q2]
-        Desired displacement (Δq) for each joint — the total position change to achieve.
+        Target joint positions.
     t_step : float
-        Time step between samples (in seconds).
-    return_time : float, optional (default=3)
-        Duration of the motion in seconds.
+        Sampling time step (in seconds).
+    return_time : float, optional
+        Total duration of the motion (seconds). Default = 3.
 
-    OUTPUTS
-    --------
+    Returns
+    -------
     trajectory : np.ndarray
-        Nx2 array, where each column represents the desired *velocity* profile
-        for joint 1 and joint 2 respectively.
+        Nx2 array of desired *joint velocities*.
+        Each column corresponds to one joint.
     """
-    # Create normalized time array [0 → 1] over the motion duration
-    time_array_norm = np.linspace(0, 1, int((1 / t_step) * return_time))
-    
-    # Compute the nominal velocity scale for each joint (Δq / total time)
-    q1_dot = final_pos[0] / return_time
-    q2_dot = final_pos[1] / return_time
+    # Normalized-time velocity coefficients:
+    # v(τ) = -30τ² + 60τ³ - 30τ⁴
+    coefficients = [0, 30, -60, 30]
 
-    # Coefficients for normalized velocity polynomial:
-    # v(t) = 30t^2 - 60t^3 + 30t^4
-    coefficients = [0, 0, 30, -60, 30]
+    # Generate desired velocity trajectories for both joints
+    q1_des = desired(coeffs=coefficients, dot_order=1, t_step=t_step, t_return=return_time, start=start_pos[0], finish=final_pos[0])
+    q2_des = desired(coeffs=coefficients, dot_order=1, t_step=t_step, t_return=return_time, start=start_pos[1], finish=final_pos[1])
 
-    # Evaluate the velocity trajectory for both joints
-    q1_des = desired(coefficients, time_array_norm, q1_dot)
-    q2_des = desired(coefficients, time_array_norm, q2_dot)
-    
-    # Combine both joint velocities into a single array
+    # Combine both joint velocity trajectories
     trajectory = np.column_stack((q1_des, q2_des))
     return trajectory
 
@@ -93,88 +85,87 @@ def vel_trajectory(final_pos, t_step, return_time=3):
 
 def ee_vel_trajectory(starting_pos, final_pos, current_pos, t_step, return_time=3):
     """
-    Generates a *two-phase end-effector velocity trajectory* for a planar manipulator,
-    using smooth quintic velocity profiles for each phase:
+    Generate a *two-phase end-effector velocity trajectory* for a planar manipulator.
 
-        1. Move from current position → start position
-        2. Move from start position → final position
+    The trajectory consists of:
+        Phase 1: Move from current → start position
+        Phase 2: Move from start → final position
 
-    Each phase ensures zero velocity and acceleration at its boundaries,
-    producing continuous, physically realistic motion suitable for 
-    kinematic control or joint-space interpolation.
+    Both phases follow smooth quintic velocity profiles ensuring:
+        - Continuous velocity and acceleration
+        - Zero velocity at start/end of each segment
 
-    INPUTS
-    -------
+    Parameters
+    ----------
     starting_pos : list [q1, q2]
-        Desired joint configuration for the start of the trajectory.
+        Desired start configuration for the motion.
     final_pos : list [q1, q2]
-        Desired joint configuration for the end of the trajectory.
+        Desired end configuration.
     current_pos : list [q1, q2]
-        Current measured joint configuration.
+        Current measured joint positions.
     t_step : float
-        Time step between samples (in seconds).
-    return_time : float, optional (default=3)
-        Duration of each motion phase (current→start and start→final).
+        Sampling time step (seconds).
+    return_time : float, optional
+        Duration of each motion phase. Default = 3 seconds.
 
-    OUTPUTS
-    --------
+    Returns
+    -------
     trajectory : np.ndarray
-        Combined Nx2 array containing the full joint velocity trajectory
-        for both motion segments.
+        Combined Nx2 velocity trajectory for both motion phases.
+        Columns correspond to joint 1 and joint 2.
     """
+    # --- Phase 1: current → start ---
+    trajectory_current_to_start = vel_trajectory(current_pos, starting_pos, t_step, return_time)
 
-    # --- Phase 1: Move from current position → start position ---
-    # Compute joint displacements for this segment
-    q1 = (current_pos[0] - starting_pos[0])
-    q2 = (current_pos[1] - starting_pos[1])
-    q = [q1, q2]
+    # --- Phase 2: start → final ---
+    trajectory_start_to_end = vel_trajectory(starting_pos, final_pos, t_step, return_time)
 
-    # Generate velocity profile for this displacement
-    trajectory_current_to_start = vel_trajectory(q, t_step, return_time)
-
-    # --- Phase 2: Move from start position → final position ---
-    # Compute joint displacements for this segment
-    q1 = (starting_pos[0] - final_pos[0])
-    q2 = (starting_pos[1] - final_pos[1])
-    q = [q1, q2]
-
-    # Generate velocity profile for this displacement
-    trajectory_start_to_end = vel_trajectory(q, t_step, return_time)
-
-    # --- Combine both motion phases into a continuous trajectory ---
+    # Combine both motion segments vertically (stacked in time)
     trajectory = np.vstack((trajectory_current_to_start, trajectory_start_to_end))
     return trajectory
 
 
 
-def desired(coeffs, t_norm, start_var):
+def desired(coeffs, dot_order, t_step, t_return, start, finish=0.0):
     """
-    Compute a scaled polynomial of t_norm.
+    Evaluate a scaled polynomial (and its time derivatives) over normalized time τ = t / t_return.
 
-    For a given list of coefficients `coeffs = [c0, c1, ..., cn-1]`, this function
-    evaluates the polynomial:
+    Given polynomial coefficients `coeffs = [c0, c1, ..., cn-1]` for normalized time τ,
+    this function computes the position, velocity, or acceleration trajectory depending
+    on `dot_order`.
 
-        P(t) = c0 + c1*t + c2*t^2 + ... + cn-1*t^(n-1)
+    Position form:
+        P(τ) = c0*τ + c1*τ² + c2*τ³ + ... + cn-1*τⁿ
 
-    at each element of `t_norm` (which can be a number or an array/list), 
-    and then scales the result by `start_var`:
+    Time derivatives are computed via:
+        dⁿP/dtⁿ = (1 / t_return)ⁿ * dⁿP/dτⁿ
 
-        desired_output(t) = start_var * P(t)
+    Parameters
+    ----------
+    coeffs : list
+        Polynomial coefficients in ascending power order.
+    dot_order : int
+        Derivative order (0=position, 1=velocity, 2=acceleration, ...).
+    t_step : float
+        Sampling step size (seconds).
+    t_return : float
+        Total duration of the trajectory (seconds).
+    start : float
+        Starting value (used only for position).
+    finish : float
+        Final value (target state).
 
-    Parameters:
-    -----------
-    coeffs : list or array-like
-        Coefficients of the polynomial, ordered from lowest to highest power.
-    t_norm : float, list, or np.array
-        The variable(s) at which to evaluate the polynomial.
-    start_var : float
-        Scaling factor applied to the polynomial result.
-
-    Returns:
-    --------
-    desired_output : float or np.array
-        The scaled polynomial evaluated at `t_norm`.
+    Returns
+    -------
+    desired_output : np.ndarray
+        Evaluated trajectory (position, velocity, or acceleration) over normalized time.
     """
-    desired = sum(coeffs[i] * (np.array(t_norm) ** (i)) for i in range(len(coeffs)))
-    desired_output = start_var * desired
+    # Normalized time array τ ∈ [0, 1]
+    tau = np.linspace(0, 1, int((1 / t_step) * t_return))
+
+    # Evaluate polynomial or its derivative in normalized time
+    desired = sum(coeffs[i] * (np.array(tau) ** (i+1)) for i in range(len(coeffs)))
+
+    # Apply scaling and offset for derivative order
+    desired_output = (start if dot_order == 0 else 0) + (1/t_return)**dot_order * (finish - start) * desired
     return desired_output
