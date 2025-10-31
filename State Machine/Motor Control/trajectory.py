@@ -134,7 +134,7 @@ def desired(coeffs, dot_order, t_step, t_return, start, finish=0.0):
     this function computes the position, velocity, or acceleration trajectory depending
     on `dot_order`.
 
-    Position form:
+    Polynomial form:
         P(τ) = c0*τ + c1*τ² + c2*τ³ + ... + cn-1*τⁿ
 
     Time derivatives are computed via:
@@ -159,6 +159,7 @@ def desired(coeffs, dot_order, t_step, t_return, start, finish=0.0):
     -------
     desired_output : np.ndarray
         Evaluated trajectory (position, velocity, or acceleration) over normalized time.
+        output = start + (final - start)*P(τ)
     """
     # Normalized time array τ ∈ [0, 1]
     tau = np.linspace(0, 1, int((1 / t_step) * t_return))
