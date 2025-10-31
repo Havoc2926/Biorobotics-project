@@ -15,6 +15,7 @@ class States(object):
     WAITING = "Waiting"
     READING = "Reading"
     MOVING = "Moving"
+    WATERING = "Watering"
 
 
 # Status class
@@ -39,6 +40,7 @@ class Status(object):
         self.t_step = 1 / Pins.ticker_frequency  # Ticker frequency from Pins class
 
         self.blue_switch = Pin(Pins.BLUESWITCH,Pin.IN)  # Define blue switch pin using Pins class attributes
+        self.valve_switch = Pin(Pins.VALVE, Pin.OUT)  # Define valve switch pin
 
         self.encoder_1 = Encoder(Pins.ENCODER_LEADING_1,
                                  Pins.ENCODER_FALLING_1)  # Define encoder 1 counter using Pins class attributes
@@ -94,6 +96,9 @@ class Status(object):
 
         self.lastBlueButtonPressTime = 0
         self.currentTime = 0
+
+        self.water_debounce_time = 0
+        self.water_debounce_max = 0.67 * Pins.ticker_frequency
 
         return
 
@@ -172,7 +177,7 @@ class Pins(object):
     DIRECTION_2 = "D7"  # Motor direction
     ENCODER_LEADING_2 = "D0"  # Encoder leading pin
     ENCODER_FALLING_2 = "D1"  # Encoder falling pin
-
+    VALVE = 'D13'
     ## Ticker frequency
     ticker_frequency = 100  # Hz
 

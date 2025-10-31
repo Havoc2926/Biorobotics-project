@@ -1,8 +1,9 @@
 from state_machine import StateMachine
 from biorobotics import Ticker
+from machine import Pin
 from status import Pins
 
-
+Pin('D13', Pin.OUT).value(1)
 
 # Create state machine object
 sm = StateMachine()

@@ -1,4 +1,3 @@
-import ulab
 from ulab import numpy as np
 
 pinion_radius = 0.025
@@ -36,7 +35,7 @@ def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, 
     Safely handles near-zero Jacobian.
     """
     theta = encoder_turns_1 * 2 * np.pi
-    L = encoder_turns_2 * 2 * np.pi * pinion_radius + 0.1
+    L = encoder_turns_2 * 2 * np.pi * pinion_radius +0.1
 
     # Compute Jacobian
     J = jacobian(theta, L, r)
@@ -53,4 +52,17 @@ def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, 
 
     # Compute q_dot = J_inv * p_dot
     q_dot = np.dot(J_inv, p_dot)
+
+    print(J_inv)
+
+    q_dot_encoders = [0,0]
+
+    q_dot_encoders[0] = q_dot[0]/(2*np.pi)
+    q_dot_encoders[1] = (q_dot[1]-0.1)/(2*np.pi*pinion_radius)
+
+    q_dot_encoders[0] = q_dot[0]
+    q_dot_encoders[1] = q_dot[1]
+
+
+    #print(q_dot, q_dot_encoders)
     return q_dot

@@ -169,6 +169,10 @@ class Reading(StateActionBase):
 
         self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
         print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
+
+        self.status.maxEnveloppe_3 = max(self.status.maxEnveloppe_3, self.status.enveloppe_3)
+        print(f"max enveloppe 3: {self.status.maxEnveloppe_3}")
+
         print(f"last_pump_time:{self.last_pump_time}")
         print(f"pump_times:{self.pump_times}")
         print(f"median dt:{self.median_dt}")
@@ -256,6 +260,7 @@ class Moving(StateActionBase):
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
         self.trajectory = ee_vel_trajectory(starting_pos=[-0.3, 0.3], final_pos=[0.3, 0.3], current_pos = [encoder_turns_1, encoder_turns_2], t_step=self.status.t_step)
+        #print(self.trajectory)
         self.trajectory_1 = self.trajectory[:,0]
         self.trajectory_2 = self.trajectory[:,1]
 
@@ -275,670 +280,74 @@ class Moving(StateActionBase):
     #
     #     # --- EMG input to desired velocity mapping ---
     #
-    #     max_vel = 0.5  # turns/s
-    #
-    #     desired_vel_1 = 0
-    #     desired_vel_2 = 0
-    #
-    #     pwm_1 = 0
-    #     pwm_2 = 0
-    #
-    #     if isRisingEdge(self.status.emg_1_state, 0.67):
-    #         pwm_1 = 0.6
-    #         dt = time.time() - self.last_pulse_time_1
-    #
-    #         # get adaptive limits (fallback to defaults if not calibrated)
-    #         min_gap = getattr(self.status, "double_pump_min", 0.3)
-    #         max_gap = getattr(self.status, "double_pump_max", 1.0)
-    #
-    #         if min_gap < dt < max_gap:
-    #             # Valid double-pump detected
-    #             self.direction_1 = 1 - self.direction_1
-    #             self.last_pulse_time_1 = time.time()
-    #             print(f"DIRECTION 1 CHANGED! Δt={dt:.2f}s -----------------------------")
-    #         else:
-    #             # record first pump
-    #             self.last_pulse_time_1 = time.time()
-    #
-    #         desired_vel_1 = self.status.enveloppe_1_n
-    #
-    #     elif isFallingEdge(self.status.emg_1_state):
-    #         desired_vel_1 = 0
-    #
-    #         # --- ADAPTIVE double-pump detection for EMG2 ---
-    #     if isRisingEdge(self.status.emg_2_state, 0.67):
-    #         pwm_2 = 0.3
-    #         dt = time.time() - self.last_pulse_time_2
-    #
-    #         min_gap = self.status.double_pump_min
-    #         max_gap = self.status.double_pump_max
-    #         if min_gap < dt < max_gap:
-    #             self.direction_2 = 1 - self.direction_2
-    #             print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------------------------------------------")
-    #
-    #         self.last_pulse_time_2 = time.time()
-    #         desired_vel_2 = self.status.enveloppe_2_n
-    #
-    #     elif isFallingEdge(self.status.emg_2_state):
-    #         desired_vel_2 = 0
-    #
-    #     # --- Velocity control error ---
-    #     error_1 = desired_vel_1 - encoder_vel_1
-    #     error_2 = desired_vel_2 - encoder_vel_2
-    #
-    #     # --- Compute control output (PWM and direction) ---
-    #     garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
-    #     garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
-    #     self.motor_pwm_2 = self.motor_pwm_2/0.3 #0.3 for gear ratio rack and pinion
-    #
-    #     # --- Apply motor commands ---
-    #     # Limiting the rotation form -pi/2 to pi/2
+        # max_vel = 0.5  # turns/s
+        #
+        # desired_vel_1 = 0
+        # desired_vel_2 = 0
+        #
+        # pwm_1 = 0
+        # pwm_2 = 0
+        #
+        # if isRisingEdge(self.status.emg_1_state, 0.67):
+        #     pwm_1 = 0.6
+        #     dt = time.time() - self.last_pulse_time_1
+        #
+        #     # get adaptive limits (fallback to defaults if not calibrated)
+        #     min_gap = getattr(self.status, "double_pump_min", 0.3)
+        #     max_gap = getattr(self.status, "double_pump_max", 1.0)
+        #
+        #     if min_gap < dt < max_gap:
+        #         # Valid double-pump detected
+        #         self.direction_1 = 1 - self.direction_1
+        #         self.last_pulse_time_1 = time.time()
+        #         print(f"DIRECTION 1 CHANGED! Δt={dt:.2f}s -----------------------------")
+        #     else:
+        #         # record first pump
+        #         self.last_pulse_time_1 = time.time()
+        #
+        #     desired_vel_1 = self.status.enveloppe_1_n
+        #
+        # elif isFallingEdge(self.status.emg_1_state):
+        #     desired_vel_1 = 0
+        #
+        #     # --- ADAPTIVE double-pump detection for EMG2 ---
+        # if isRisingEdge(self.status.emg_2_state, 0.67):
+        #     pwm_2 = 0.3
+        #     dt = time.time() - self.last_pulse_time_2
+        #
+        #     min_gap = self.status.double_pump_min
+        #     max_gap = self.status.double_pump_max
+        #     if min_gap < dt < max_gap:
+        #         self.direction_2 = 1 - self.direction_2
+        #         print(f"DIRECTION 2 CHANGED! Δt={dt:.2f}s -----------------------------------------------------------------")
+        #
+        #     self.last_pulse_time_2 = time.time()
+        #     desired_vel_2 = self.status.enveloppe_2_n
+        #
+        # elif isFallingEdge(self.status.emg_2_state):
+        #     desired_vel_2 = 0
+        #
+        # # --- Velocity control error ---
+        # error_1 = desired_vel_1 - encoder_vel_1
+        # error_2 = desired_vel_2 - encoder_vel_2
+        #
+        # # --- Compute control output (PWM and direction) ---
+        # garbage, self.motor_pwm_1 = self.status.controller_1.step(error_1)
+        # garbage, self.motor_pwm_2 = self.status.controller_2.step(error_2)
+        # self.motor_pwm_2 = self.motor_pwm_2/0.3 #0.3 for gear ratio rack and pinion
+
+        # --- Apply motor commands ---
+        # Limiting the rotation form -pi/2 to pi/2
 
         #joint_vels = joint_velocities_from_end_velocity(encoder_turns_1=encoder_turns_1, encoder_turns_2=encoder_turns_2, p_dot=self.trajectory[self.counter])
 
-        joint_vels = np.array([[ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.01,  0.  ],
- [ 0.01,  0.  ],
- [ 0.01,  0.  ],
- [ 0.01,  0.  ],
- [ 0.02,  0.  ],
- [ 0.02,  0.  ],
- [ 0.02,  0.  ],
- [ 0.03,  0.01],
- [ 0.03,  0.01],
- [ 0.03,  0.01],
- [ 0.04,  0.01],
- [ 0.04,  0.01],
- [ 0.05,  0.01],
- [ 0.05,  0.01],
- [ 0.06,  0.01],
- [ 0.06,  0.01],
- [ 0.07,  0.01],
- [ 0.07,  0.02],
- [ 0.08,  0.02],
- [ 0.09,  0.02],
- [ 0.09,  0.02],
- [ 0.1 ,  0.02],
- [ 0.11,  0.02],
- [ 0.11,  0.02],
- [ 0.12,  0.02],
- [ 0.13,  0.03],
- [ 0.13,  0.03],
- [ 0.14,  0.03],
- [ 0.15,  0.03],
- [ 0.15,  0.03],
- [ 0.16,  0.03],
- [ 0.17,  0.04],
- [ 0.17,  0.04],
- [ 0.18,  0.04],
- [ 0.19,  0.04],
- [ 0.2 ,  0.04],
- [ 0.2 ,  0.05],
- [ 0.21,  0.05],
- [ 0.22,  0.05],
- [ 0.23,  0.05],
- [ 0.23,  0.05],
- [ 0.24,  0.05],
- [ 0.25,  0.06],
- [ 0.25,  0.06],
- [ 0.26,  0.06],
- [ 0.27,  0.06],
- [ 0.27,  0.07],
- [ 0.28,  0.07],
- [ 0.29,  0.07],
- [ 0.29,  0.07],
- [ 0.3 ,  0.07],
- [ 0.31,  0.08],
- [ 0.31,  0.08],
- [ 0.32,  0.08],
- [ 0.32,  0.08],
- [ 0.33,  0.09],
- [ 0.33,  0.09],
- [ 0.34,  0.09],
- [ 0.34,  0.09],
- [ 0.35,  0.09],
- [ 0.35,  0.1 ],
- [ 0.36,  0.1 ],
- [ 0.36,  0.1 ],
- [ 0.37,  0.1 ],
- [ 0.37,  0.11],
- [ 0.38,  0.11],
- [ 0.38,  0.11],
- [ 0.38,  0.11],
- [ 0.39,  0.12],
- [ 0.39,  0.12],
- [ 0.39,  0.12],
- [ 0.39,  0.12],
- [ 0.4 ,  0.13],
- [ 0.4 ,  0.13],
- [ 0.4 ,  0.13],
- [ 0.4 ,  0.13],
- [ 0.41,  0.14],
- [ 0.41,  0.14],
- [ 0.41,  0.14],
- [ 0.41,  0.14],
- [ 0.41,  0.15],
- [ 0.41,  0.15],
- [ 0.41,  0.15],
- [ 0.41,  0.15],
- [ 0.41,  0.16],
- [ 0.41,  0.16],
- [ 0.41,  0.16],
- [ 0.41,  0.16],
- [ 0.41,  0.17],
- [ 0.41,  0.17],
- [ 0.41,  0.17],
- [ 0.41,  0.17],
- [ 0.41,  0.17],
- [ 0.41,  0.18],
- [ 0.41,  0.18],
- [ 0.4 ,  0.18],
- [ 0.4 ,  0.18],
- [ 0.4 ,  0.19],
- [ 0.4 ,  0.19],
- [ 0.4 ,  0.19],
- [ 0.4 ,  0.19],
- [ 0.39,  0.19],
- [ 0.39,  0.2 ],
- [ 0.39,  0.2 ],
- [ 0.39,  0.2 ],
- [ 0.39,  0.2 ],
- [ 0.38,  0.2 ],
- [ 0.38,  0.21],
- [ 0.38,  0.21],
- [ 0.37,  0.21],
- [ 0.37,  0.21],
- [ 0.37,  0.21],
- [ 0.37,  0.21],
- [ 0.36,  0.22],
- [ 0.36,  0.22],
- [ 0.36,  0.22],
- [ 0.35,  0.22],
- [ 0.35,  0.22],
- [ 0.35,  0.22],
- [ 0.34,  0.23],
- [ 0.34,  0.23],
- [ 0.34,  0.23],
- [ 0.33,  0.23],
- [ 0.33,  0.23],
- [ 0.33,  0.23],
- [ 0.32,  0.23],
- [ 0.32,  0.23],
- [ 0.32,  0.24],
- [ 0.31,  0.24],
- [ 0.31,  0.24],
- [ 0.31,  0.24],
- [ 0.3 ,  0.24],
- [ 0.3 ,  0.24],
- [ 0.3 ,  0.24],
- [ 0.29,  0.24],
- [ 0.29,  0.24],
- [ 0.29,  0.24],
- [ 0.28,  0.24],
- [ 0.28,  0.24],
- [ 0.28,  0.24],
- [ 0.27,  0.24],
- [ 0.27,  0.25],
- [ 0.27,  0.25],
- [ 0.26,  0.25],
- [ 0.26,  0.25],
- [ 0.26,  0.25],
- [ 0.25,  0.25],
- [ 0.25,  0.25],
- [ 0.25,  0.25],
- [ 0.24,  0.25],
- [ 0.24,  0.25],
- [ 0.24,  0.25],
- [ 0.23,  0.25],
- [ 0.23,  0.25],
- [ 0.23,  0.25],
- [ 0.22,  0.25],
- [ 0.22,  0.25],
- [ 0.22,  0.25],
- [ 0.21,  0.24],
- [ 0.21,  0.24],
- [ 0.21,  0.24],
- [ 0.2 ,  0.24],
- [ 0.2 ,  0.24],
- [ 0.2 ,  0.24],
- [ 0.2 ,  0.24],
- [ 0.19,  0.24],
- [ 0.19,  0.24],
- [ 0.19,  0.24],
- [ 0.18,  0.24],
- [ 0.18,  0.24],
- [ 0.18,  0.24],
- [ 0.18,  0.23],
- [ 0.17,  0.23],
- [ 0.17,  0.23],
- [ 0.17,  0.23],
- [ 0.16,  0.23],
- [ 0.16,  0.23],
- [ 0.16,  0.23],
- [ 0.16,  0.23],
- [ 0.15,  0.22],
- [ 0.15,  0.22],
- [ 0.15,  0.22],
- [ 0.15,  0.22],
- [ 0.14,  0.22],
- [ 0.14,  0.22],
- [ 0.14,  0.22],
- [ 0.14,  0.21],
- [ 0.13,  0.21],
- [ 0.13,  0.21],
- [ 0.13,  0.21],
- [ 0.13,  0.21],
- [ 0.13,  0.21],
- [ 0.12,  0.2 ],
- [ 0.12,  0.2 ],
- [ 0.12,  0.2 ],
- [ 0.12,  0.2 ],
- [ 0.11,  0.2 ],
- [ 0.11,  0.19],
- [ 0.11,  0.19],
- [ 0.11,  0.19],
- [ 0.11,  0.19],
- [ 0.1 ,  0.18],
- [ 0.1 ,  0.18],
- [ 0.1 ,  0.18],
- [ 0.1 ,  0.18],
- [ 0.1 ,  0.18],
- [ 0.09,  0.17],
- [ 0.09,  0.17],
- [ 0.09,  0.17],
- [ 0.09,  0.17],
- [ 0.09,  0.16],
- [ 0.09,  0.16],
- [ 0.08,  0.16],
- [ 0.08,  0.16],
- [ 0.08,  0.15],
- [ 0.08,  0.15],
- [ 0.08,  0.15],
- [ 0.07,  0.15],
- [ 0.07,  0.14],
- [ 0.07,  0.14],
- [ 0.07,  0.14],
- [ 0.07,  0.14],
- [ 0.07,  0.13],
- [ 0.06,  0.13],
- [ 0.06,  0.13],
- [ 0.06,  0.13],
- [ 0.06,  0.12],
- [ 0.06,  0.12],
- [ 0.06,  0.12],
- [ 0.06,  0.12],
- [ 0.05,  0.11],
- [ 0.05,  0.11],
- [ 0.05,  0.11],
- [ 0.05,  0.11],
- [ 0.05,  0.1 ],
- [ 0.05,  0.1 ],
- [ 0.05,  0.1 ],
- [ 0.04,  0.1 ],
- [ 0.04,  0.09],
- [ 0.04,  0.09],
- [ 0.04,  0.09],
- [ 0.04,  0.08],
- [ 0.04,  0.08],
- [ 0.04,  0.08],
- [ 0.03,  0.08],
- [ 0.03,  0.07],
- [ 0.03,  0.07],
- [ 0.03,  0.07],
- [ 0.03,  0.07],
- [ 0.03,  0.06],
- [ 0.03,  0.06],
- [ 0.03,  0.06],
- [ 0.03,  0.06],
- [ 0.02,  0.06],
- [ 0.02,  0.05],
- [ 0.02,  0.05],
- [ 0.02,  0.05],
- [ 0.02,  0.05],
- [ 0.02,  0.04],
- [ 0.02,  0.04],
- [ 0.02,  0.04],
- [ 0.02,  0.04],
- [ 0.02,  0.04],
- [ 0.01,  0.03],
- [ 0.01,  0.03],
- [ 0.01,  0.03],
- [ 0.01,  0.03],
- [ 0.01,  0.03],
- [ 0.01,  0.02],
- [ 0.01,  0.02],
- [ 0.01,  0.02],
- [ 0.01,  0.02],
- [ 0.01,  0.02],
- [ 0.01,  0.02],
- [ 0.01,  0.01],
- [ 0.01,  0.01],
- [ 0.01,  0.01],
- [ 0.  ,  0.01],
- [ 0.  ,  0.01],
- [ 0.  ,  0.01],
- [ 0.  ,  0.01],
- [ 0.  ,  0.01],
- [ 0.  ,  0.01],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [ 0.  ,  0.  ],
- [-0.  , -0.  ],
- [-0.  , -0.  ],
- [-0.  , -0.  ],
- [-0.  , -0.  ],
- [-0.  , -0.  ],
- [-0.  , -0.  ],
- [-0.  , -0.  ],
- [-0.01, -0.  ],
- [-0.01, -0.  ],
- [-0.01, -0.  ],
- [-0.01, -0.  ],
- [-0.01, -0.  ],
- [-0.02, -0.01],
- [-0.02, -0.01],
- [-0.02, -0.01],
- [-0.02, -0.01],
- [-0.03, -0.01],
- [-0.03, -0.01],
- [-0.03, -0.01],
- [-0.03, -0.01],
- [-0.04, -0.01],
- [-0.04, -0.01],
- [-0.04, -0.02],
- [-0.05, -0.02],
- [-0.05, -0.02],
- [-0.06, -0.02],
- [-0.06, -0.02],
- [-0.06, -0.02],
- [-0.07, -0.02],
- [-0.07, -0.02],
- [-0.08, -0.03],
- [-0.08, -0.03],
- [-0.09, -0.03],
- [-0.09, -0.03],
- [-0.1 , -0.03],
- [-0.1 , -0.03],
- [-0.11, -0.04],
- [-0.11, -0.04],
- [-0.12, -0.04],
- [-0.12, -0.04],
- [-0.13, -0.04],
- [-0.13, -0.04],
- [-0.14, -0.05],
- [-0.14, -0.05],
- [-0.15, -0.05],
- [-0.15, -0.05],
- [-0.16, -0.05],
- [-0.17, -0.05],
- [-0.17, -0.06],
- [-0.18, -0.06],
- [-0.18, -0.06],
- [-0.19, -0.06],
- [-0.2 , -0.06],
- [-0.2 , -0.06],
- [-0.21, -0.06],
- [-0.21, -0.07],
- [-0.22, -0.07],
- [-0.23, -0.07],
- [-0.23, -0.07],
- [-0.24, -0.07],
- [-0.25, -0.07],
- [-0.25, -0.08],
- [-0.26, -0.08],
- [-0.27, -0.08],
- [-0.27, -0.08],
- [-0.28, -0.08],
- [-0.29, -0.08],
- [-0.3 , -0.08],
- [-0.3 , -0.08],
- [-0.31, -0.09],
- [-0.32, -0.09],
- [-0.32, -0.09],
- [-0.33, -0.09],
- [-0.34, -0.09],
- [-0.35, -0.09],
- [-0.35, -0.09],
- [-0.36, -0.09],
- [-0.37, -0.09],
- [-0.37, -0.09],
- [-0.38, -0.1 ],
- [-0.39, -0.1 ],
- [-0.4 , -0.1 ],
- [-0.4 , -0.1 ],
- [-0.41, -0.1 ],
- [-0.42, -0.1 ],
- [-0.43, -0.1 ],
- [-0.43, -0.1 ],
- [-0.44, -0.1 ],
- [-0.45, -0.1 ],
- [-0.46, -0.1 ],
- [-0.46, -0.1 ],
- [-0.47, -0.1 ],
- [-0.48, -0.1 ],
- [-0.49, -0.1 ],
- [-0.49, -0.1 ],
- [-0.5 , -0.1 ],
- [-0.51, -0.1 ],
- [-0.52, -0.1 ],
- [-0.52, -0.1 ],
- [-0.53, -0.1 ],
- [-0.54, -0.1 ],
- [-0.54, -0.1 ],
- [-0.55, -0.1 ],
- [-0.56, -0.1 ],
- [-0.57, -0.09],
- [-0.57, -0.09],
- [-0.58, -0.09],
- [-0.59, -0.09],
- [-0.59, -0.09],
- [-0.6 , -0.09],
- [-0.61, -0.09],
- [-0.61, -0.09],
- [-0.62, -0.09],
- [-0.63, -0.08],
- [-0.63, -0.08],
- [-0.64, -0.08],
- [-0.64, -0.08],
- [-0.65, -0.08],
- [-0.66, -0.08],
- [-0.66, -0.07],
- [-0.67, -0.07],
- [-0.67, -0.07],
- [-0.68, -0.07],
- [-0.68, -0.07],
- [-0.69, -0.06],
- [-0.69, -0.06],
- [-0.7 , -0.06],
- [-0.7 , -0.06],
- [-0.71, -0.06],
- [-0.71, -0.05],
- [-0.71, -0.05],
- [-0.72, -0.05],
- [-0.72, -0.05],
- [-0.72, -0.04],
- [-0.73, -0.04],
- [-0.73, -0.04],
- [-0.73, -0.04],
- [-0.74, -0.03],
- [-0.74, -0.03],
- [-0.74, -0.03],
- [-0.74, -0.03],
- [-0.74, -0.02],
- [-0.75, -0.02],
- [-0.75, -0.02],
- [-0.75, -0.01],
- [-0.75, -0.01],
- [-0.75, -0.01],
- [-0.75, -0.01],
- [-0.75, -0.  ],
- [-0.75, -0.  ],
- [-0.75,  0.  ],
- [-0.75,  0.  ],
- [-0.75,  0.01],
- [-0.75,  0.01],
- [-0.75,  0.01],
- [-0.75,  0.02],
- [-0.75,  0.02],
- [-0.74,  0.02],
- [-0.74,  0.02],
- [-0.74,  0.03],
- [-0.74,  0.03],
- [-0.74,  0.03],
- [-0.73,  0.04],
- [-0.73,  0.04],
- [-0.73,  0.04],
- [-0.72,  0.04],
- [-0.72,  0.05],
- [-0.72,  0.05],
- [-0.71,  0.05],
- [-0.71,  0.05],
- [-0.7 ,  0.05],
- [-0.7 ,  0.06],
- [-0.7 ,  0.06],
- [-0.69,  0.06],
- [-0.69,  0.06],
- [-0.68,  0.07],
- [-0.68,  0.07],
- [-0.67,  0.07],
- [-0.66,  0.07],
- [-0.66,  0.07],
- [-0.65,  0.08],
- [-0.65,  0.08],
- [-0.64,  0.08],
- [-0.64,  0.08],
- [-0.63,  0.08],
- [-0.62,  0.08],
- [-0.62,  0.08],
- [-0.61,  0.09],
- [-0.6 ,  0.09],
- [-0.6 ,  0.09],
- [-0.59,  0.09],
- [-0.58,  0.09],
- [-0.58,  0.09],
- [-0.57,  0.09],
- [-0.56,  0.09],
- [-0.56,  0.09],
- [-0.55,  0.09],
- [-0.54,  0.1 ],
- [-0.53,  0.1 ],
- [-0.53,  0.1 ],
- [-0.52,  0.1 ],
- [-0.51,  0.1 ],
- [-0.5 ,  0.1 ],
- [-0.5 ,  0.1 ],
- [-0.49,  0.1 ],
- [-0.48,  0.1 ],
- [-0.47,  0.1 ],
- [-0.47,  0.1 ],
- [-0.46,  0.1 ],
- [-0.45,  0.1 ],
- [-0.44,  0.1 ],
- [-0.44,  0.1 ],
- [-0.43,  0.1 ],
- [-0.42,  0.1 ],
- [-0.41,  0.1 ],
- [-0.41,  0.1 ],
- [-0.4 ,  0.1 ],
- [-0.39,  0.09],
- [-0.38,  0.09],
- [-0.38,  0.09],
- [-0.37,  0.09],
- [-0.36,  0.09],
- [-0.36,  0.09],
- [-0.35,  0.09],
- [-0.34,  0.09],
- [-0.33,  0.09],
- [-0.33,  0.09],
- [-0.32,  0.09],
- [-0.31,  0.09],
- [-0.3 ,  0.08],
- [-0.3 ,  0.08],
- [-0.29,  0.08],
- [-0.28,  0.08],
- [-0.28,  0.08],
- [-0.27,  0.08],
- [-0.26,  0.08],
- [-0.26,  0.07],
- [-0.25,  0.07],
- [-0.24,  0.07],
- [-0.24,  0.07],
- [-0.23,  0.07],
- [-0.22,  0.07],
- [-0.22,  0.07],
- [-0.21,  0.06],
- [-0.2 ,  0.06],
- [-0.2 ,  0.06],
- [-0.19,  0.06],
- [-0.18,  0.06],
- [-0.18,  0.06],
- [-0.17,  0.05],
- [-0.17,  0.05],
- [-0.16,  0.05],
- [-0.15,  0.05],
- [-0.15,  0.05],
- [-0.14,  0.05],
- [-0.14,  0.04],
- [-0.13,  0.04],
- [-0.13,  0.04],
- [-0.12,  0.04],
- [-0.12,  0.04],
- [-0.11,  0.04],
- [-0.11,  0.04],
- [-0.1 ,  0.03],
- [-0.1 ,  0.03],
- [-0.09,  0.03],
- [-0.09,  0.03],
- [-0.08,  0.03],
- [-0.08,  0.03],
- [-0.07,  0.02],
- [-0.07,  0.02],
- [-0.06,  0.02],
- [-0.06,  0.02],
- [-0.06,  0.02],
- [-0.05,  0.02],
- [-0.05,  0.02],
- [-0.04,  0.02],
- [-0.04,  0.01],
- [-0.04,  0.01],
- [-0.03,  0.01],
- [-0.03,  0.01],
- [-0.03,  0.01],
- [-0.03,  0.01],
- [-0.02,  0.01],
- [-0.02,  0.01],
- [-0.02,  0.01],
- [-0.02,  0.01],
- [-0.01,  0.  ],
- [-0.01,  0.  ],
- [-0.01,  0.  ],
- [-0.01,  0.  ],
- [-0.01,  0.  ],
- [-0.  ,  0.  ],
- [-0.  ,  0.  ],
- [-0.  ,  0.  ],
- [-0.  ,  0.  ],
- [-0.  ,  0.  ],
- [-0.  ,  0.  ],
- [-0.  ,  0.  ],
- [ 0.  ,  0.  ]])
 
-        self.trajectory_1 = -joint_vels[self.counter, 0]
-        self.trajectory_2 = joint_vels[self.counter, 1]
+
+        joint_vels = joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, self.trajectory[self.counter, :])
+        #print(self.counter)
+
+        self.trajectory_1 = -joint_vels[0]
+        self.trajectory_2 = -joint_vels[1]
 
         self.status.serial.set(0, self.encoder_vel_1)
         self.status.serial.set(1, self.trajectory_1)
@@ -953,8 +362,8 @@ class Moving(StateActionBase):
 
 
 
-        print(len(self.trajectory) - 1)
-        if self.counter < len(joint_vels) - 1:
+        #print(len(self.trajectory) - 1)
+        if self.counter < len(self.trajectory) - 1:
 
             self.encoder_vel_1 = ((encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.t_step) * (2 * np.pi)
             self.encoder_vel_2 = ((encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.t_step) * (2 * np.pi * 0.025)
@@ -968,7 +377,7 @@ class Moving(StateActionBase):
             direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
             direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
 
-            direction_2 = 1 - direction_2
+            direction_2 = 1-direction_2
             direction_1 = direction_1
 
             self.status.motor_1.step(direction_1, pwm_1)
@@ -995,16 +404,16 @@ class Moving(StateActionBase):
             self.status.motor_2.step(direction_2, pwm_2)
 
        # else:
-            # error_1 = self.final_positions[0] - encoder_turns_1
-            # error_2 = self.final_positions[1] - encoder_turns_2
-            #
-            # direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
-            # direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
-            #
-            # direction_2 = direction_2
-            #
-            # self.status.motor_1.step(direction_1, pwm_1)
-            # self.status.motor_2.step(direction_2, pwm_2)
+       #      error_1 = self.final_positions[0] - encoder_turns_1
+       #      error_2 = self.final_positions[1] - encoder_turns_2
+       #
+       #      direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
+       #      direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
+       #
+       #      direction_2 = direction_2
+       #
+       #      self.status.motor_1.step(direction_1, pwm_1)
+       #      self.status.motor_2.step(direction_2, pwm_2)
 
 
         gstring = (
@@ -1080,16 +489,47 @@ class Moving(StateActionBase):
         #
         # self.status.serial.send()
 
-
+        self.status.water_debounce_time = self.status.water_debounce_time + 1
 
 
     # Guard action
     def guard(self):
-        return (self.status.current_state == States.READING and
-                self.status.button_state)  # Check whether button is pressed and the current state is READING, if yes: switch to MOVING (state_machine.py: for loop in step function)
+        self.debounce_time_passed = self.status.water_debounce_time > self.status.water_debounce_max
+        return ((self.status.current_state == States.READING and
+                self.status.button_state) or  (self.status.current_state == States.WATERING and isRisingEdge(self.status.emg_3_state, 0.67) and self.debounce_time_passed))# Check whether button is pressed and the current state is READING, if yes: switch to MOVING (state_machine.py: for loop in step function)
 
     def exit(self):
         self.status.leds[2].off()  # Red LED off
+        self.status.water_debounce_time = 0
+
+class Watering(StateActionBase):
+    def __init__(self, status):
+        super().__init__(status)
+        return
+
+    def entry(self):
+        print("Entering WATERING state — Activating water pump.")
+        self.status.leds[0].on()  # Yellow LED on
+        self.status.leds[1].on()  # Yellow LED on
+        self.status.leds[2].on()
+        self.status.valve_switch.value(0)  # Activate water pump
+        return
+
+    def run(self):
+        self.status.water_debounce_time = self.status.water_debounce_time + 1
+        return
+
+    def guard(self):
+        self.debounce_time_passed = self.status.water_debounce_time > self.status.water_debounce_max
+        return (self.status.current_state == States.MOVING and isRisingEdge(self.status.emg_3_state, 0.67) and self.debounce_time_passed)
+    def exit(self):
+        print("Exiting WATERING state — Deactivating water pump.")
+        self.status.leds[1].off()  # Yellow LED off
+        self.status.leds[0].off()  # Yellow LED off
+        self.status.leds[2].off()  # Yellow LED off
+        self.status.valve_switch.value(1)  # Deactivate water pump
+        self.status.water_debounce_time = 0
+        return
 
 
 def isRisingEdge(emg_value, threshold =0.4):

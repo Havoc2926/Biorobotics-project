@@ -17,7 +17,8 @@ class StateMachine(object):
         self.state_action = {
             States.WAITING: sa.Waiting(self.status),
             States.READING: sa.Reading(self.status),
-            States.MOVING: sa.Moving(self.status)
+            States.MOVING: sa.Moving(self.status),
+            States.WATERING: sa.Watering(self.status)
         }
         return
     
