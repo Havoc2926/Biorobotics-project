@@ -112,8 +112,12 @@ class Waiting(StateActionBase):
 
     # Guard action
     def guard(self):
-        return (self.status.current_state == States.MOVING and
+        return ((self.status.current_state == States.MOVING or self.status.current_state == States.WATERING) and
                 self.status.button_state)  # Check whether button is pressed and the current state is MOVING, if yes: switch to WAITING (state_machine.py: for loop in step function)
+
+    #now that we have the watering state shouldn't this guard also change??????
+    #both watering and waiting come frome States.MOVING dosent it cause an issue?
+    #Added that we can enter waiting from watering, maybe this is it?
 
     # Exit action
     def exit(self):
@@ -518,10 +522,15 @@ class Watering(StateActionBase):
     def run(self):
         self.status.water_debounce_time = self.status.water_debounce_time + 1
         return
+    #was this not 1-self.status.... bla bla bla?
 
     def guard(self):
         self.debounce_time_passed = self.status.water_debounce_time > self.status.water_debounce_max
         return (self.status.current_state == States.MOVING and isRisingEdge(self.status.emg_3_state, 0.67) and self.debounce_time_passed)
+    
+    #would not here help to have or for States.Moving because the guard will stop working when it is in waiting?
+    #---->Still may need to fix the guard here...
+    
     def exit(self):
         print("Exiting WATERING state — Deactivating water pump.")
         self.status.leds[1].off()  # Yellow LED off
