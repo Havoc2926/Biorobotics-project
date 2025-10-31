@@ -3,29 +3,54 @@ from ulab import numpy as np
 
 pinion_radius = 0.025
 
+def Rz(theta):
+    """2D rotation matrix about z by theta"""
+    c = np.cos(theta)
+    s = np.sin(theta)
+    return np.array([[c, -s],
+                     [s,  c]])
+
+def jacobian(theta, L, r=(0, 0)):
+    """
+    2x2 Jacobian: p_dot = J * [theta_dot, L_dot]^T
+    """
+    r_vec = np.array([r[0] + L, r[1]])
+    R = Rz(theta)
+    S = np.array([[0, -1],
+                  [1,  0]])
+
+    # ulab doesn’t support @ so use np.dot
+    J_theta = np.dot(R, np.dot(S, r_vec))  # shape (2,)
+    J_L = np.dot(R, np.array([1.0, 0.0]))  # shape (2,)
+
+    # Manually build 2x2 matrix (each column)
+    J = np.array([
+        [J_theta[0], J_L[0]],
+        [J_theta[1], J_L[1]]
+    ])
+    return J
+
 def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, r=(0, 0)):
     """
     Compute [theta_dot, L_dot] from desired end-effector velocity p_dot
-    Safely handles near-zero q2 and singular configurations.
+    Safely handles near-zero Jacobian.
     """
-    # Convert encoder turns to joint variables
-    q1 = encoder_turns_1 * 2 * np.pi
-    q2 = 2 * np.pi * pinion_radius * encoder_turns_2
+    theta = encoder_turns_1 * 2 * np.pi
+    L = encoder_turns_2 * 2 * np.pi * pinion_radius
 
-    # Compute auxiliary term
+    # Compute Jacobian
+    J = jacobian(theta, L, r)
 
-    # Add small epsilon to prevent division by zero
-    eps = 1e-3
-    if abs(q2) < eps:
-        q2 = eps
+    # Manual inverse for 2x2 matrix
+    det = J[0,0]*J[1,1] - J[0,1]*J[1,0]
+    if abs(det) < 1e-5:
+        raise ValueError("Jacobian singular at this pose.")
 
-
-    # Build inverse Jacobian
-    inverse_jacobian_raw = np.array([
-        [ (-np.sin(q1) / q2),   (np.cos(q1) / q2) ],
-        [ (np.cos(q1)),          (np.sin(q1))        ]
+    J_inv = (1.0 / det) * np.array([
+        [ J[1,1], -J[0,1]],
+        [-J[1,0],  J[0,0]]
     ])
 
-    # Use np.dot instead of @ for ulab compatibility
-    result = np.dot(inverse_jacobian_raw, p_dot)
-    return result
+    # Compute q_dot = J_inv * p_dot
+    q_dot = np.dot(J_inv, p_dot)
+    return q_dot
