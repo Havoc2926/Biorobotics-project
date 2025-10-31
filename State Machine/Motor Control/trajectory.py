@@ -18,7 +18,7 @@ def home_trajectory(current_pos, final_pos, t_step, return_time=3):
     current_pos : list [q1, q2]
         Current encoder positions for both joints.
     final_pos : list [q1, q2], optional
-        Target/home position for both joints. Default = [0, 0].
+        Target/home position for both joints 
     t_step : float
         Sampling time step (in seconds).
     return_time : float, optional
@@ -151,7 +151,7 @@ def desired(coeffs, dot_order, t_step, t_return, start, finish=0.0):
     t_return : float
         Total duration of the trajectory (seconds).
     start : float
-        Starting value (used only for position).
+        Starting value (double used only for position).
     finish : float
         Final value (target state).
 
