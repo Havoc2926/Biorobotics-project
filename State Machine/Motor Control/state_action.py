@@ -35,6 +35,15 @@ class StateActionBase(object):
     def exit(self):
         return
 
+    @property
+    def encoder_turns_1(self):
+        return self.status.encoder_1.counter() / (64 * 131.25)
+
+    @property
+    def encoder_turns_2(self):
+        return self.status.encoder_2.counter() / (64 * 131.25)
+
+
 
 # Waiting actions:
 class Waiting(StateActionBase):
@@ -55,7 +64,9 @@ class Waiting(StateActionBase):
         encoder_positions = [encoder_turns_1, encoder_turns_2]
         self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
 
+        encoder_positions = [self.encoder_turns_1, self.encoder_turns_2]
 
+        self.trajectory = home_trajectory(current_pos=encoder_positions, final_pos=(0,0), t_step=self.status.t_step) #Generate trajectory from current position to home position
         return
 
     # Run action
@@ -134,15 +145,13 @@ class Reading(StateActionBase):
     # Run action
     def run(self):
         self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
-        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-
         self.status.motor_2.step(0, 0)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
 
         gstring = (
-            f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
+            f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {self.encoder_turns_1:.4f}")
         fstring = (
-            f"State: Reading  |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {encoder_turns_2:.4f}")
+            f"State: Reading  |   Desired value 2: {self.status.emg_2_state:.4f}  |  Real value 2: {self.encoder_turns_2:.4f}")
         print(gstring)
         print(fstring)
 
@@ -205,9 +214,6 @@ class Reading(StateActionBase):
             self.calibration_started = False
 
         #Calibrate maximum enveloppe values
-
-
-
         return
 
     # Guard action
@@ -462,7 +468,6 @@ class Moving(StateActionBase):
 
     def exit(self):
         self.status.leds[2].off()  # Red LED off
-
 
 
 def isRisingEdge(emg_value, threshold =0.4):
