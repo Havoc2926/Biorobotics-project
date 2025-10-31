@@ -5,8 +5,8 @@ pinion_radius = 0.025
 
 def Rz(theta):
     """2D rotation matrix about z by theta"""
-    c = np.cos(theta)
-    s = np.sin(theta)
+    c = np.cos(theta - (np.pi/2))
+    s = np.sin(theta - (np.pi/2))
     return np.array([[c, -s],
                      [s,  c]])
 
@@ -36,7 +36,7 @@ def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, 
     Safely handles near-zero Jacobian.
     """
     theta = encoder_turns_1 * 2 * np.pi
-    L = encoder_turns_2 * 2 * np.pi * pinion_radius
+    L = encoder_turns_2 * 2 * np.pi * pinion_radius + 0.1
 
     # Compute Jacobian
     J = jacobian(theta, L, r)

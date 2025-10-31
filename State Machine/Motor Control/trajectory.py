@@ -104,7 +104,7 @@ def ee_vel_trajectory(starting_pos,final_pos,current_pos,t_step,return_time=3):
 
     #this is a comment so that stupid git will work
 
-    trajectory_start_to_end = np.array([[q1, q2] for q1, q2 in zip(q1_des, q2_des)])    
+    trajectory_start_to_end = np.array([[q1, q2] for q1, q2 in zip(q1_des, q2_des)])
 
     trajectory = np.array(list(trajectory_current_to_start) + list(trajectory_start_to_end))
 

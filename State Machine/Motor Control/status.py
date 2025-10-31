@@ -45,20 +45,23 @@ class Status(object):
         self.encoder_2 = Encoder(Pins.ENCODER_LEADING_2,
                                  Pins.ENCODER_FALLING_2)  # Define encoder 2 counter using Pins class attributes
 
-        self.serial = SerialPC(6)  # Initialize serial printing
+        self.serial = SerialPC(7)  # Initialize serial printing
 
         # Initialize motors and controllers
         self.motor_1 = Motor(pin_direction=Pins.DIRECTION_1, pin_pwm=Pins.MOTORPWM_1, pwm_frequency=100)
         self.controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)
 
+        self.filter_2_a = [1, -1.114131915372955, 1.874488325826254, -0.889711994247088, 0.641351538057563]
+        self.filter_2_b = [0.800592403464570, -1.001921954810021, 1.914655056954676, -1.001921954810021, 0.800592403464570]
+
         # self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
         # self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=32, i_gain=0.0, d_gain=7.95)
 
-        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=0.8, d_gain=1.95)
+        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=11.6, i_gain=1.8, d_gain=1.95)
         self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=1.0, d_gain=1.95)
 
-        self.velocity_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=50.062, i_gain=162.7089, d_gain=0.0375)
-        self.velocity_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=50.062, i_gain=162.7089, d_gain=0.0375)
+        self.velocity_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency,  p_gain=70.062, i_gain=162.7089, d_gain=02.75)
+        self.velocity_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=70.062, i_gain=162.7089, d_gain=02.75)
 
         self.motor_2 = Motor(pin_direction=Pins.DIRECTION_2, pin_pwm=Pins.MOTORPWM_2, pwm_frequency=100)
         self.controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=2, i_gain=0.0, d_gain=0.0)

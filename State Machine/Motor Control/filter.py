@@ -19,3 +19,4 @@ class filter:
         self.w1 = float(self.b1*x - self.a1*y + self.w2)
         self.w2 = float(self.b2*x - self.a2*y)
         return y
+
