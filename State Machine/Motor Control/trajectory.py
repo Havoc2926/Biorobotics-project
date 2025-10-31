@@ -35,8 +35,8 @@ def home_trajectory(current_pos, final_pos, t_step, return_time=3):
     coefficients = [0, 0, 10, -15, 6]
 
     # Generate desired joint trajectories using the base polynomial
-    q1_des = desired(coeffs=coefficients, t_step=t_step, t_return=return_time, start=start_pos[0], finish=final_pos[0])
-    q2_des = desired(coeffs=coefficients, t_step=t_step, t_return=return_time, start=start_pos[1], finish=final_pos[1])
+    q1_des = desired(coeffs=coefficients, t_step=t_step, t_return=return_time, start=current_pos[0], finish=final_pos[0])
+    q2_des = desired(coeffs=coefficients, t_step=t_step, t_return=return_time, start=current_pos[1], finish=final_pos[1])
 
     # Combine both joint trajectories into one 2D array
     trajectory = np.column_stack((q1_des, q2_des))
@@ -166,7 +166,7 @@ def desired(coeffs, dot_order, t_step, t_return, start, finish=0.0):
 
     # Evaluate polynomial or its derivative in normalized time
     desired = sum(coeffs[i] * (np.array(tau) ** (i+1)) for i in range(len(coeffs)))
-
+    
     # Apply scaling and offset for derivative order
     desired_output = (start if dot_order == 0 else 0) + (1/t_return)**dot_order * (finish - start) * desired
     return desired_output
