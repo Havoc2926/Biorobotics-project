@@ -50,7 +50,7 @@ class Waiting(StateActionBase):
     def entry(self):
         self.status.leds[0].on()  # Green LED on
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
 
         encoder_positions = [encoder_turns_1, encoder_turns_2]
         self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
@@ -63,14 +63,14 @@ class Waiting(StateActionBase):
         # PWM = 0
 
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
         #
         print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
 
-        if not (abs(encoder_turns_1) < 0.01 and abs(encoder_turns_2) < 0.01):
+        if not (abs(encoder_turns_1) < 0.01 and abs(encoder_turns_2) < 0.01 + 0.6465 and abs(encoder_turns_2) > 0.6465 - 0.01):
             if self.counter < len(self.trajectory) - 1:
                 error_1 = self.trajectory[self.counter, 0] - encoder_turns_1
-                error_2 = self.trajectory[self.counter, 1] - encoder_turns_2
+                error_2 = (self.trajectory[self.counter, 1] + 0.6465) - encoder_turns_2
 
                 direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
                 direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
@@ -83,7 +83,7 @@ class Waiting(StateActionBase):
 
             else:
                 error_1 = 0 - encoder_turns_1
-                error_2 = 0 - encoder_turns_2
+                error_2 = 0.6465 - encoder_turns_2
 
                 direction_1, pwm_1 = self.status.position_controller_1.step(error_1)
                 direction_2, pwm_2 = self.status.position_controller_2.step(error_2)
@@ -137,7 +137,7 @@ class Reading(StateActionBase):
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
 
         self.status.motor_2.step(0, 0)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
 
         gstring = (
             f"State: Reading  |   Desired value 1: {self.status.emg_1_state:.4f}  |  Real value 1: {encoder_turns_1:.4f}")
@@ -248,7 +248,7 @@ class Moving(StateActionBase):
         self.status.leds[2].on()  # Red LED on
         self.final_positions = [-0.25, 1]
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
         self.trajectory = ee_vel_trajectory(starting_pos=[-0.3, 0.3], final_pos=[0.3, 0.3], current_pos = [encoder_turns_1, encoder_turns_2], t_step=self.status.t_step)
         self.trajectory_1 = self.trajectory[:,0]
         self.trajectory_2 = self.trajectory[:,1]
@@ -259,7 +259,7 @@ class Moving(StateActionBase):
     def run(self):
     # Encoder position (in turns)
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
-        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25)
+        encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
 
     #
     #     # Compute velocity (turns/s)
