@@ -60,9 +60,4 @@ def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, 
     q_dot_encoders[0] = q_dot[0]/(2*np.pi)
     q_dot_encoders[1] = (q_dot[1]-0.1)/(2*np.pi*pinion_radius)
 
-    q_dot_encoders[0] = q_dot[0]
-    q_dot_encoders[1] = q_dot[1]
-
-
-    #print(q_dot, q_dot_encoders)
     return q_dot

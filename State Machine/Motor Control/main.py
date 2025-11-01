@@ -3,7 +3,7 @@ from biorobotics import Ticker
 from machine import Pin
 from status import Pins
 
-Pin('D13', Pin.OUT).value(1)
+Pin('D13', Pin.OUT).value(1) #Set water pump pin high to make it active low. Ensures water pump is only on when needed.
 
 # Create state machine object
 sm = StateMachine()

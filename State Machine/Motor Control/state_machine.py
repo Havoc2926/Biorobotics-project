@@ -15,8 +15,8 @@ class StateMachine(object):
 
         # Store all states in dictionary state_action and couple the states to the respective state action class (waiting, reading or moving)
         self.state_action = {
-            States.WAITING: sa.Waiting(self.status),
-            States.READING: sa.Reading(self.status),
+            States.HOME: sa.Home(self.status),
+            States.CALIBRATING: sa.Calibrating(self.status),
             States.MOVING: sa.Moving(self.status),
             States.WATERING: sa.Watering(self.status)
         }
