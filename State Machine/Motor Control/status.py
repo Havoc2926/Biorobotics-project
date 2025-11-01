@@ -47,7 +47,7 @@ class Status(object):
         self.encoder_2 = Encoder(Pins.ENCODER_LEADING_2,
                                  Pins.ENCODER_FALLING_2)  # Define encoder 2 counter using Pins class attributes
 
-        self.serial = SerialPC(7)  # Initialize serial printing
+        self.serial = SerialPC(8)  # Initialize serial printing
 
         # Initialize motors and controllers
         self.motor_1 = Motor(pin_direction=Pins.DIRECTION_1, pin_pwm=Pins.MOTORPWM_1, pwm_frequency=100)
@@ -105,7 +105,6 @@ class Status(object):
     # Update sensor function, executed every time step
     def update_sensors(self):
         
-
 
         if self.lastBlueButtonPressTime == 0:
             self.lastBlueButtonPressTime = time.time()

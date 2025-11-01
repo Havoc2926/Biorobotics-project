@@ -108,6 +108,11 @@ class Waiting(StateActionBase):
             self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
             self.status.motor_2.step(0, 0)  # Set motor PWM and direction to 0
 
+
+        self.status.serial.set(6, encoder_turns_1)
+        self.status.serial.set(7, encoder_turns_2)
+        self.status.serial.send()
+
         return
 
     # Guard action
@@ -146,6 +151,7 @@ class Reading(StateActionBase):
     def run(self):
         self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
         self.status.motor_2.step(0, 0)
+        encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
 
         gstring = (
@@ -155,36 +161,33 @@ class Reading(StateActionBase):
         print(gstring)
         print(fstring)
 
-        self.status.serial.set(0, self.status.emg_1.read())
-        self.status.serial.set(1, self.status.emg_2.read())
-        self.status.serial.set(2, self.status.emg_3.read())
-
-
-        self.status.serial.send()
+        self.status.serial.set(0, 0)
+        self.status.serial.set(1, 0)
+        self.status.serial.set(2, 0)
 
 
         self.status.maxEnveloppe_1 = max(self.status.maxEnveloppe_1, self.status.enveloppe_1)
-        print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
+        # print(f"max enveloppe 1: {self.status.maxEnveloppe_1}")
 
         self.status.maxEnveloppe_2 = max(self.status.maxEnveloppe_2, self.status.enveloppe_2)
-        print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
+        # print(f"max enveloppe 2: {self.status.maxEnveloppe_2}")
 
         self.status.maxEnveloppe_3 = max(self.status.maxEnveloppe_3, self.status.enveloppe_3)
-        print(f"max enveloppe 3: {self.status.maxEnveloppe_3}")
-
-        print(f"last_pump_time:{self.last_pump_time}")
-        print(f"pump_times:{self.pump_times}")
-        print(f"median dt:{self.median_dt}")
+        # print(f"max enveloppe 3: {self.status.maxEnveloppe_3}")
+        #
+        # print(f"last_pump_time:{self.last_pump_time}")
+        # print(f"pump_times:{self.pump_times}")
+        # print(f"median dt:{self.median_dt}")
 
         # --- NEW: Adaptive timing calibration logic ---
         current_time = time.time()
-        print(f"double_pump_min: {self.status.double_pump_min} | double_pump_max: {self.status.double_pump_max}")
+        #print(f"double_pump_min: {self.status.double_pump_min} | double_pump_max: {self.status.double_pump_max}")
         # Simple rising-edge detect for EMG1 (you can mirror for EMG2 if needed)
         #self.status.logger.log("Logging started.")
         if self.status.maxEnveloppe_1 > 0.04:
             if isRisingEdge(self.status.emg_1_state, 0.4):
                 self.status.serial.set(2, 1)
-                self.status.serial.send()
+
                 if self.last_pump_time == 0:
                     self.last_pump_time = current_time
 
@@ -192,7 +195,7 @@ class Reading(StateActionBase):
                     #self.status.logger.log("Pump detected!")
                 else:
                     self.status.serial.set(3, 1)
-                    self.status.serial.send()
+
                     dt = current_time - self.last_pump_time
                     self.last_pump_time = current_time
                     #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
@@ -201,7 +204,7 @@ class Reading(StateActionBase):
                         self.pump_times.append(dt)
                         print(f"Pump interval recorded: {dt:.2f}s!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
                         self.status.serial.set(2, 1)
-                        self.status.serial.send()
+
                         #self.status.logger.log(f"Pump interval recorded: {dt:.2f}s")
 
                         # After collecting enough samples, calculate adaptive timing
@@ -210,13 +213,18 @@ class Reading(StateActionBase):
             # store adaptive limits in status for use in Moving.run()
             self.status.double_pump_min = 0.5 * self.median_dt
             self.status.double_pump_max = 1.5 * self.median_dt
-            print(f"Adaptive double-pump timing calibrated! Median: {self.median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
+            #print(f"Adaptive double-pump timing calibrated! Median: {self.median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
             self.status.serial.set(4, self.median_dt)
-            self.status.serial.send()
+
             #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
             self.calibration_started = False
 
         #Calibrate maximum enveloppe values
+
+        self.status.serial.set(6, (self.status.encoder_1.counter()/64/131.25))
+        self.status.serial.set(7, encoder_turns_2)
+        self.status.serial.send()
+
         return
 
     # Guard action
@@ -239,7 +247,6 @@ class Moving(StateActionBase):
         self.last_pulse_time_1 = 0
         self.direction_2 = 1
         self.last_pulse_time_2 = 0
-        self.counter = 0
         self.trajectory_error_1 = 0
         self.trajectory_error_2 = 0
         self.trajectory = np.zeros((2,2))
@@ -259,10 +266,12 @@ class Moving(StateActionBase):
         self.final_positions = [-0.25, 1]
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = (self.status.encoder_2.counter() / 64 / 131.25) + 0.6465
-        self.trajectory = ee_vel_trajectory(starting_pos=[-0.3, 0.3], final_pos=[0.3, 0.3], current_pos = [encoder_turns_1, encoder_turns_2], t_step=self.status.t_step)
         #print(self.trajectory)
-        self.trajectory_1 = self.trajectory[:,0]
-        self.trajectory_2 = self.trajectory[:,1]
+        self.offset_1 = self.status.emg_1_state
+        self.offset_2 = self.status.emg_2_state
+        self.direction_1 = 0
+        self.trajectory_1 = 0
+        self.trajectory_2 = 0
 
         return
 
@@ -271,6 +280,16 @@ class Moving(StateActionBase):
     # Encoder position (in turns)
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = ((self.status.encoder_2.counter() / 64 / 131.25) + 0.6465)
+
+        if self.status.emg_1_state > 0.3:
+            self.trajectory_1 = self.status.emg_1_state - self.offset_1
+        else:
+            self.trajectory_1 = 0
+
+        if self.status.emg_2_state > 0.3:
+            self.trajectory_2 = self.status.emg_2_state - self.offset_2
+        else:
+            self.trajectory_2 = 0
 
     #
     #     # Compute velocity (turns/s)
@@ -340,30 +359,26 @@ class Moving(StateActionBase):
         # Limiting the rotation form -pi/2 to pi/2
 
         #joint_vels = joint_velocities_from_end_velocity(encoder_turns_1=encoder_turns_1, encoder_turns_2=encoder_turns_2, p_dot=self.trajectory[self.counter])
+        joint_vels = joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, np.array([self.trajectory_1, self.trajectory_2]))
 
+        joint_vels[0] = np.clip(joint_vels[0], -2, 2)
+        joint_vels[1] = np.clip(joint_vels[1], -2, 2)
 
-
-        joint_vels = joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, self.trajectory[self.counter, :])
         #print(self.counter)
 
         self.trajectory_1 = -joint_vels[0]
         self.trajectory_2 = -joint_vels[1]
 
-        self.status.serial.set(0, self.status.emg_3_state) #change
+        self.status.serial.set(0, self.encoder_vel_1) #change
         self.status.serial.set(1, self.trajectory_1)
         self.status.serial.set(2, self.trajectory_error_1)
         self.status.serial.set(3, self.encoder_vel_2)
         self.status.serial.set(4, self.trajectory_2)
         self.status.serial.set(5, self.trajectory_error_2)
-        self.status.serial.set(6, self.encoder_turns_1)
         self.status.serial.send()
 
-
-
-
-
         #print(len(self.trajectory) - 1)
-        if self.counter < len(self.trajectory) - 1:
+        if True:
 
             self.encoder_vel_1 = ((encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.t_step) * (2 * np.pi)
             self.encoder_vel_2 = ((encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.t_step) * (2 * np.pi * 0.025)
@@ -374,34 +389,15 @@ class Moving(StateActionBase):
             self.trajectory_error_1 = self.trajectory_1 - self.encoder_vel_1
             self.trajectory_error_2 = self.trajectory_2 - self.encoder_vel_2
 
-            direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
+            self.direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
             direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
 
             direction_2 = 1-direction_2
-            direction_1 = direction_1
+            self.direction_1 = self.direction_1
 
-            self.status.motor_1.step(direction_1, pwm_1)
+            self.status.motor_1.step(self.direction_1, pwm_1)
             self.status.motor_2.step(direction_2, pwm_2)
-            self.counter += 1
 
-        else:
-
-            self.encoder_vel_1 = ((encoder_turns_1 - getattr(self, "prev_enc_1", 0)) / self.status.t_step) * (2 * np.pi)
-            self.encoder_vel_2 = ((encoder_turns_2 - getattr(self, "prev_enc_2", 0)) / self.status.t_step) * (2 * np.pi * 0.025)
-            self.prev_enc_1 = encoder_turns_1
-            self.prev_enc_2 = encoder_turns_2
-
-            self.trajectory_error_1 = 0 - self.encoder_vel_1
-            self.trajectory_error_2 = 0 - self.encoder_vel_2
-
-            direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
-            direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
-
-            direction_2 = 1 - direction_2
-            direction_1 = direction_1
-
-            self.status.motor_1.step(direction_1, pwm_1)
-            self.status.motor_2.step(direction_2, pwm_2)
 
        # else:
        #      error_1 = self.final_positions[0] - encoder_turns_1
@@ -518,6 +514,8 @@ class Watering(StateActionBase):
 
     def run(self):
         self.status.water_debounce_time = self.status.water_debounce_time + 1
+        self.status.motor_1.step(0, 0)  # Set motor PWM and direction to 0
+        self.status.motor_2.step(0, 0)  # Set motor PWM and direction to 0
         return
 
     def guard(self):
