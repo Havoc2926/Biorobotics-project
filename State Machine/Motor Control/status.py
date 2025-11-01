@@ -27,7 +27,7 @@ class Status(object):
 
 
         self.current_state = States.WAITING  # Starting state is waiting
-        self.button_state = False  # Starting button state is false
+        self.button_state = 0  # Starting button state is false
 
         self.pinion_radius = 0.025  # Pinion radius in meters
 

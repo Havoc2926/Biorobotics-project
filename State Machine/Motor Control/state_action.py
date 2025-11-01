@@ -66,7 +66,7 @@ class Waiting(StateActionBase):
 
         encoder_positions = [self.encoder_turns_1, self.encoder_turns_2]
 
-        self.trajectory = home_trajectory(current_pos=encoder_positions, final_pos=(0,0), t_step=self.status.t_step) #Generate trajectory from current position to home position
+        self.trajectory = home_trajectory(current_pos=encoder_positions, t_step=self.status.t_step) #Generate trajectory from current position to home position
         return
 
     # Run action
@@ -112,7 +112,7 @@ class Waiting(StateActionBase):
 
     # Guard action
     def guard(self):
-        return (self.status.current_state == States.MOVING and
+        return ((self.status.current_state == States.MOVING) and
                 self.status.button_state)  # Check whether button is pressed and the current state is MOVING, if yes: switch to WAITING (state_machine.py: for loop in step function)
 
     # Exit action
@@ -157,9 +157,8 @@ class Reading(StateActionBase):
 
         self.status.serial.set(0, self.status.emg_1.read())
         self.status.serial.set(1, self.status.emg_2.read())
-        self.status.serial.set(2, 0)
-        self.status.serial.set(3, 0)
-        self.status.serial.set(4, 0)
+        self.status.serial.set(2, self.status.emg_3.read())
+
 
         self.status.serial.send()
 
@@ -251,8 +250,9 @@ class Moving(StateActionBase):
         self.encoder_vel_1 = 0
         self.encoder_vel_2 = 0
         return
-
     # Entry action
+
+
     def entry(self):
         print("ENTRY-------------------------------------------------------------------------------------------------------------------------")
         self.status.leds[2].on()  # Red LED on
@@ -349,7 +349,7 @@ class Moving(StateActionBase):
         self.trajectory_1 = -joint_vels[0]
         self.trajectory_2 = -joint_vels[1]
 
-        self.status.serial.set(0, self.encoder_vel_1)
+        self.status.serial.set(0, self.status.emg_3_state) #change
         self.status.serial.set(1, self.trajectory_1)
         self.status.serial.set(2, self.trajectory_error_1)
         self.status.serial.set(3, self.encoder_vel_2)
@@ -496,7 +496,7 @@ class Moving(StateActionBase):
     def guard(self):
         self.debounce_time_passed = self.status.water_debounce_time > self.status.water_debounce_max
         return ((self.status.current_state == States.READING and
-                self.status.button_state) or  (self.status.current_state == States.WATERING and isRisingEdge(self.status.emg_3_state, 0.67) and self.debounce_time_passed))# Check whether button is pressed and the current state is READING, if yes: switch to MOVING (state_machine.py: for loop in step function)
+                self.status.button_state) or  (self.status.current_state == States.WATERING and isRisingEdge(emg_value=self.status.emg_3_state, threshold=0.67) and self.debounce_time_passed))# Check whether button is pressed and the current state is READING, if yes: switch to MOVING (state_machine.py: for loop in step function)
 
     def exit(self):
         self.status.leds[2].off()  # Red LED off
@@ -513,6 +513,7 @@ class Watering(StateActionBase):
         self.status.leds[1].on()  # Yellow LED on
         self.status.leds[2].on()
         self.status.valve_switch.value(0)  # Activate water pump
+        self.status.button_state = 0
         return
 
     def run(self):
@@ -521,7 +522,9 @@ class Watering(StateActionBase):
 
     def guard(self):
         self.debounce_time_passed = self.status.water_debounce_time > self.status.water_debounce_max
-        return (self.status.current_state == States.MOVING and isRisingEdge(self.status.emg_3_state, 0.67) and self.debounce_time_passed)
+        return (self.status.current_state == States.MOVING and isRisingEdge(emg_value=self.status.emg_3_state, threshold=0.67) and self.debounce_time_passed)  # Check whether button is pressed and the current state is READING, if yes: switch to MOVING (state_machine.py: for loop in step function)
+
+
     def exit(self):
         print("Exiting WATERING state — Deactivating water pump.")
         self.status.leds[1].off()  # Yellow LED off
