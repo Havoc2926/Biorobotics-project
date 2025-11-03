@@ -5,7 +5,7 @@ from biorobotics import AnalogIn
 from biorobotics import SerialPC
 from machine import Pin
 from pyb import LED
-from trajectory import home_trajectory, vel_trajectory, ee_vel_trajectory
+from trajectory import home_trajectory
 import time
 import ulab
 from ulab import numpy as np
@@ -118,10 +118,13 @@ class Calibrating(StateActionBase):
 
     def __init__(self, status):
         super().__init__(status)
-        self.pump_times = [] #list to store pump intervals
-        self.last_pump_time = 0
+        self.pump_times_1 = [] #list to store pump intervals
+        self.last_pump_time_1 = 0
         self.calibration_started = False
-        self.median_dt = 0
+        self.mean_dt_1 = 0
+        self.pump_times_2 = [] #list to store pump intervals
+        self.last_pump_time_2 = 0
+        self.mean_dt_2 = 0
         return
 
     # Entry action
@@ -129,8 +132,10 @@ class Calibrating(StateActionBase):
         self.status.leds[1].on()  # Yellow LED on
         print("Entering READING state — ready for EMG calibration.")
         self.calibration_started = True
-        self.pump_times = []
-        self.last_pump_time = 0
+        self.pump_times_1 = []
+        self.last_pump_time_1 = 0
+        self.pump_times_2 = []
+        self.last_pump_time_2 = 0
         return
 
     # Run action
@@ -163,40 +168,49 @@ class Calibrating(StateActionBase):
         print(f"max enveloppe 3: {self.status.maxEnveloppe_3}")
 
         current_time = time.time()
+        print("pump times 1: ", self.pump_times_1)
+        print("pump times 2: ", self.pump_times_2)
 
         if self.status.maxEnveloppe_1 > 0.04:
             if isRisingEdge(self.status.emg_1_state, 0.4):
-                self.status.serial.set(2, 1)
+                if self.last_pump_time_1 == 0:
+                    self.last_pump_time_1 = current_time
 
-                if self.last_pump_time == 0:
-                    self.last_pump_time = current_time
-
-                    print("pump detected!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                    #self.status.logger.log("Pump detected!")
                 else:
-                    self.status.serial.set(3, 1)
 
-                    dt = current_time - self.last_pump_time
-                    self.last_pump_time = current_time
-                    #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
-                    # Only count intervals that are reasonable (0.2–2 s)
+                    dt = current_time - self.last_pump_time_1
+                    self.last_pump_time_1 = current_time
+
                     if 0.2 < dt < 3.0:
-                        self.pump_times.append(dt)
-                        print(f"Pump interval recorded: {dt:.2f}s!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
-                        self.status.serial.set(2, 1)
+                        self.pump_times_1.append(dt)
 
-                        #self.status.logger.log(f"Pump interval recorded: {dt:.2f}s")
+        if len(self.pump_times_1) >= 5:
+            self.mean_dt_1 = np.mean(self.pump_times_1)
+            self.status.double_pump_min_1 = 0.5 * self.mean_dt_1
+            self.status.double_pump_max_1 = 1.5 * self.mean_dt_1
 
-                        # After collecting enough samples, calculate adaptive timing
-        if len(self.pump_times) >= 5:  # can be 5–10 depending on calibration
-            self.median_dt = np.mean(self.pump_times)
-            # store adaptive limits in status for use in Moving.run()
-            self.status.double_pump_min = 0.5 * self.median_dt
-            self.status.double_pump_max = 1.5 * self.median_dt
-            #print(f"Adaptive double-pump timing calibrated! Median: {self.median_dt:.2f}s, Range: {self.status.double_pump_min:.2f}-{self.status.double_pump_max:.2f}s")
-            self.status.serial.set(4, self.median_dt)
+            print(f"Calibration complete. Median pump interval: {self.mean_dt_1:.2f}s")
+            self.calibration_started = False
 
-            #self.status.logger.log(f"Pump detected at {current_time:.2f}s, interval since last: {dt:.2f}s")
+        if self.status.maxEnveloppe_2 > 0.04:
+            if isRisingEdge(self.status.emg_2_state, 0.4):
+                if self.last_pump_time_2 == 0:
+                    self.last_pump_time_2 = current_time
+
+                else:
+
+                    dt = current_time - self.last_pump_time_2
+                    self.last_pump_time_2 = current_time
+
+                    if 0.2 < dt < 3.0:
+                        self.pump_times_2.append(dt)
+
+        if len(self.pump_times_2) >= 5:
+            self.mean_dt_2 = np.mean(self.pump_times_2)
+            self.status.double_pump_min_2 = 0.5 * self.mean_dt_2
+            self.status.double_pump_max_2 = 1.5 * self.mean_dt_2
+
+            print(f"Calibration complete. Median pump interval: {self.mean_dt_2:.2f}s")
             self.calibration_started = False
 
         self.status.serial.send()
@@ -218,7 +232,7 @@ class Moving(StateActionBase):
     # Initializes variables for motor directions, trajectory tracking, and encoder velocities.
     def __init__(self, status):
         super().__init__(status)
-        self.direction_1 = 0
+        self.direction_1 = 1
         self.last_pulse_time_1 = 0
         self.direction_2 = 1
         self.last_pulse_time_2 = 0
@@ -231,6 +245,8 @@ class Moving(StateActionBase):
         self.prev_enc_2 = 0.6465
         self.encoder_vel_1 = 0
         self.encoder_vel_2 = 0
+        self.double_pump_time_elapsed_1 = 0
+        self.double_pump_time_elapsed_2 = 0
         return
 
 
@@ -243,9 +259,12 @@ class Moving(StateActionBase):
         self.offset_1 = self.status.emg_1_state
         self.offset_2 = self.status.emg_2_state
 
-        self.direction_1 = 0
+        self.direction_1 = 1
+        self.direction_2 = 1
         self.trajectory_1 = 0
         self.trajectory_2 = 0
+        self.double_pump_time_elapsed_1 = time.time()
+        self.double_pump_time_elapsed_2 = time.time()
 
         return
 
@@ -253,15 +272,96 @@ class Moving(StateActionBase):
 
         encoder_turns_1 = (self.status.encoder_1.counter() / 64 / 131.25)
         encoder_turns_2 = ((self.status.encoder_2.counter() / 64 / 131.25) + 0.6465)
+        print(f"direction 1: {self.direction_1}")
 
-        #Ignores small EMG signals to prevent erratic and accidental movements.
+        now = time.time()
+
+        # --- CONFIGURABLE PARAMETERS ---
+        hysteresis_on = 0.3
+        hysteresis_off = 0.2
+        refractory_time = 0.4  # ignore retriggers < 400 ms
+        direction_cooldown = 5.0  # min seconds after a direction switch
+        min_gap = getattr(self.status, "double_pump_min_1", 0.3)
+        max_gap = getattr(self.status, "double_pump_max_1", 1.0)
+
+        # Track low-state between pulses
+        if not hasattr(self, "emg1_active"):
+            self.emg1_active = False
+            self.emg2_active = False
+            self.first_pump_pending_1 = False
+            self.first_pump_pending_2 = False
+            self.first_pump_time_1 = 0
+            self.first_pump_time_2 = 0
+            self.refractory_1 = 0
+            self.refractory_2 = 0
+
+        # ---------------- EMG 1 ----------------
+        if now - self.refractory_1 > refractory_time:  # outside refractory
+            env1 = self.status.emg_1_state
+            if not self.emg1_active and env1 > hysteresis_on:
+                self.emg1_active = True
+                self.refractory_1 = now
+                print(f"EMG1 rising edge at {now:.2f}")
+
+                # Double-pump logic
+                if now - self.double_pump_time_elapsed_1 > direction_cooldown:
+                    if self.first_pump_pending_1:
+                        dt = now - self.first_pump_time_1
+                        if min_gap < dt < max_gap:
+                            print("Double pump detected on EMG1!")
+                            self.direction_1 *= -1
+                            self.double_pump_time_elapsed_1 = now
+                            self.first_pump_pending_1 = False
+                        else:
+                            # Too late → treat as single activation
+                            self.first_pump_pending_1 = False
+                    else:
+                        # Start waiting window
+                        self.first_pump_pending_1 = True
+                        self.first_pump_time_1 = now
+            elif self.emg1_active and env1 < hysteresis_off:
+                self.emg1_active = False
+
+        # Timeout of first-pump pending state
+        if self.first_pump_pending_1 and (now - self.first_pump_time_1 > max_gap):
+            # interpret as normal single movement
+            self.first_pump_pending_1 = False
+
+        # ---------------- EMG 2 ----------------
+        if now - self.refractory_2 > refractory_time:
+            env2 = self.status.emg_2_state
+            if not self.emg2_active and env2 > hysteresis_on:
+                self.emg2_active = True
+                self.refractory_2 = now
+                print(f"EMG2 rising edge at {now:.2f}")
+
+                if now - self.double_pump_time_elapsed_2 > direction_cooldown:
+                    if self.first_pump_pending_2:
+                        dt = now - self.first_pump_time_2
+                        if min_gap < dt < max_gap:
+                            print("Double pump detected on EMG2!")
+                            self.direction_2 *= -1
+                            self.double_pump_time_elapsed_2 = now
+                            self.first_pump_pending_2 = False
+                        else:
+                            self.first_pump_pending_2 = False
+                    else:
+                        self.first_pump_pending_2 = True
+                        self.first_pump_time_2 = now
+            elif self.emg2_active and env2 < hysteresis_off:
+                self.emg2_active = False
+
+        if self.first_pump_pending_2 and (now - self.first_pump_time_2 > max_gap):
+            self.first_pump_pending_2 = False
+
+        # --- Movement logic (unchanged) ---
         if self.status.emg_1_state > 0.3:
-            self.trajectory_1 = self.status.emg_1_state - self.offset_1
+            self.trajectory_1 = (self.status.emg_1_state - self.offset_1) * self.direction_1
         else:
             self.trajectory_1 = 0
 
         if self.status.emg_2_state > 0.3:
-            self.trajectory_2 = self.status.emg_2_state - self.offset_2
+            self.trajectory_2 = (self.status.emg_2_state - self.offset_2) * self.direction_2
         else:
             self.trajectory_2 = 0
 
@@ -277,10 +377,10 @@ class Moving(StateActionBase):
         self.trajectory_2 = -joint_vels[1]
 
         #Plots the desired trajectory, actual encoder velocities, and trajectory errors to serial for debugging.
-        self.status.serial.set(0, self.encoder_vel_1) #change
+        self.status.serial.set(0, self.direction_1) #change
         self.status.serial.set(1, self.trajectory_1)
         self.status.serial.set(2, self.trajectory_error_1)
-        self.status.serial.set(3, self.encoder_vel_2)
+        self.status.serial.set(3, self.direction_2)
         self.status.serial.set(4, self.trajectory_2)
         self.status.serial.set(5, self.trajectory_error_2)
         self.status.serial.send()
@@ -296,15 +396,15 @@ class Moving(StateActionBase):
         self.trajectory_error_2 = self.trajectory_2 - self.encoder_vel_2
 
         #Calculates motor directions and PWM values using velocity controllers based on the trajectory errors.
-        self.direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
+        direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
         direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
 
         #Flipping the direction of motor 2 to match motor control conventions.
-        direction_2 = 1-direction_2
-        self.direction_1 = self.direction_1
+        direction_2 = 1 - direction_2
+        direction_1 = direction_1
 
         #Steps the motors with the calculated directions and PWM values.
-        self.status.motor_1.step(self.direction_1, pwm_1)
+        self.status.motor_1.step(direction_1, pwm_1)
         self.status.motor_2.step(direction_2, pwm_2)
 
 

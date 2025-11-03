@@ -22,8 +22,10 @@ class Status(object):
     """
     def __init__(self):
 
-        self.double_pump_max = 0
-        self.double_pump_min = 0
+        self.double_pump_max_1 = 0
+        self.double_pump_min_1 = 0
+        self.double_pump_max_2 = 0
+        self.double_pump_min_2 = 0
         self.motor_2_offset = 0.6465 # Offset for motor 2 position
         self.current_state = States.HOME  # Starting state is waiting
         self.button_state = 0  # Starting button state is false
