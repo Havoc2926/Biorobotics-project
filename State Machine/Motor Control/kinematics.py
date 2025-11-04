@@ -49,3 +49,31 @@ def joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, p_dot, 
     q_dot = np.dot(J_inv, p_dot)
     
     return q_dot
+
+
+def forward_kinematics(encoder_turns_1, encoder_turns_2, r=(0, 0)):
+    theta = (encoder_turns_1 * 2 * np.pi) + (np.pi/2)
+    L = encoder_turns_2 * 2 * np.pi * pinion_radius
+
+    """
+    Homogeneous transform and end effector position.
+    H is 3x3, p is 2x1 vector (x,y).
+    """
+    r_vec = np.array([r[0] + L, r[1]])
+
+    c = np.cos(theta)
+    s = np.sin(theta)
+    R = np.array([[c, -s],
+                  [s,  c]])
+    p = np.array([
+        R[0,0]*r_vec[0] + R[0,1]*r_vec[1],
+        R[1,0]*r_vec[0] + R[1,1]*r_vec[1]
+    ])
+
+    H = np.zeros((3,3))
+    H[0,0] = R[0,0];  H[0,1] = R[0,1]
+    H[1,0] = R[1,0];  H[1,1] = R[1,1]
+    H[0,2] = p[0];    H[1,2] = p[1]
+    H[2,2] = 1.0
+
+    return p

@@ -12,6 +12,7 @@ from ulab import numpy as np
 from kinematics import *
 
 
+
 class StateActionBase(object):
     """
     Template class for all state action classes
@@ -63,6 +64,7 @@ class Home(StateActionBase):
 
         print(f"encoder count 1: {encoder_turns_1}, encoder count 2: {encoder_turns_2}")
 
+
         if not (abs(encoder_turns_1) < 0.01 and 0.01 + 0.6465 > abs(encoder_turns_2) > 0.6465 - 0.01): #Checks if both joints are within a small threshold of the home position
             if self.counter < len(self.trajectory) - 1:
 
@@ -104,8 +106,9 @@ class Home(StateActionBase):
 
 
     def guard(self):
-        return ((self.status.current_state == States.MOVING) and
-                self.status.button_state)  # Check whether button is pressed and the current state is MOVING, if yes: switch to Home
+        # Check whether button is pressed and the current state is MOVING, if yes: switch to Home
+        return ((self.status.current_state == States.MOVING) and self.status.button_state) or ((self.status.current_state == States.WATERING) and self.status.button_state)
+
 
     # Exit action
     def exit(self):
@@ -247,6 +250,7 @@ class Moving(StateActionBase):
         self.encoder_vel_2 = 0
         self.double_pump_time_elapsed_1 = 0
         self.double_pump_time_elapsed_2 = 0
+        global toWaiting
         return
 
 
@@ -368,21 +372,17 @@ class Moving(StateActionBase):
         #Calculates the required joint velocities to achieve the desired end-effector velocities based on the EMG inputs.
         joint_vels = joint_velocities_from_end_velocity(encoder_turns_1, encoder_turns_2, np.array([self.trajectory_1, self.trajectory_2]))
 
-        #Clamps the joint velocities to ensure they remain within safe operational limits.
-        joint_vels[0] = np.clip(joint_vels[0], -2, 2)
-        joint_vels[1] = np.clip(joint_vels[1], -2, 2)
-
         #Flips the sign of the joint velocities to match the motor control conventions.
         self.trajectory_1 = -joint_vels[0]
         self.trajectory_2 = -joint_vels[1]
 
         #Plots the desired trajectory, actual encoder velocities, and trajectory errors to serial for debugging.
-        self.status.serial.set(0, self.direction_1) #change
+        self.status.serial.set(0, self.encoder_vel_1) #change
         self.status.serial.set(1, self.trajectory_1)
-        self.status.serial.set(2, self.trajectory_error_1)
-        self.status.serial.set(3, self.direction_2)
+        self.status.serial.set(2, encoder_turns_1)
+        self.status.serial.set(3, self.encoder_vel_2)
         self.status.serial.set(4, self.trajectory_2)
-        self.status.serial.set(5, self.trajectory_error_2)
+        self.status.serial.set(5, encoder_turns_2)
         self.status.serial.send()
 
         #Calculates the actual velocities of the encoders based on the change in position over the time step.
@@ -403,9 +403,9 @@ class Moving(StateActionBase):
         direction_2 = 1 - direction_2
         direction_1 = direction_1
 
-        #Steps the motors with the calculated directions and PWM values.
         self.status.motor_1.step(direction_1, pwm_1)
         self.status.motor_2.step(direction_2, pwm_2)
+
 
 
         gstring = (
@@ -419,6 +419,9 @@ class Moving(StateActionBase):
         self.status.water_debounce_time = self.status.water_debounce_time + 1
 
 
+
+
+
     # Guard action
     def guard(self):
 
@@ -427,6 +430,7 @@ class Moving(StateActionBase):
         #True if button pressed during calibrating state or if button pressed during watering state with debounce time passed
         return ((self.status.current_state == States.CALIBRATING and
                 self.status.button_state) or  (self.status.current_state == States.WATERING and isRisingEdge(emg_value=self.status.emg_3_state, threshold=0.67) and self.debounce_time_passed))# Check whether button is pressed and the current state is READING, if yes: switch to MOVING (state_machine.py: for loop in step function)
+
 
     def exit(self):
         self.status.leds[2].off()  # Red LED off
@@ -463,7 +467,7 @@ class Watering(StateActionBase):
         self.debounce_time_passed = self.status.water_debounce_time > self.status.water_debounce_max
 
         #Check whether the current state is Moving and if there is a rising edge on emg 3 with debounce time passed
-        return (self.status.current_state == States.MOVING and isRisingEdge(emg_value=self.status.emg_3_state, threshold=0.67) and self.debounce_time_passed)
+        return self.status.current_state == States.MOVING and isRisingEdge(emg_value=self.status.emg_3_state, threshold=0.67) and self.debounce_time_passed
 
 
     def exit(self):

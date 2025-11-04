@@ -22,6 +22,7 @@ class Status(object):
     """
     def __init__(self):
 
+
         self.double_pump_max_1 = 0
         self.double_pump_min_1 = 0
         self.double_pump_max_2 = 0
@@ -51,7 +52,7 @@ class Status(object):
         self.filter_2_b = [0.800592403464570, -1.001921954810021, 1.914655056954676, -1.001921954810021, 0.800592403464570]
 
         #Position and velocity controllers for both motors
-        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=11.6, i_gain=1.8, d_gain=1.95)
+        self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=13.67, i_gain=1, d_gain=1.95)
         self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=1.0, d_gain=1.95)
 
         self.velocity_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency,  p_gain=70.062, i_gain=162.7089, d_gain=02.75)
@@ -170,6 +171,8 @@ class Pins(object):
     DIRECTION_2 = "D7"  # Motor direction
     ENCODER_LEADING_2 = "D0"  # Encoder leading pin
     ENCODER_FALLING_2 = "D1"  # Encoder falling pin
+
+
     VALVE = 'D13'
 
     # Ticker frequency
