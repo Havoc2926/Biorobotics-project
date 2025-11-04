@@ -396,8 +396,8 @@ class Moving(StateActionBase):
         self.trajectory_error_2 = self.trajectory_2 - self.encoder_vel_2
 
         #Calculates motor directions and PWM values using velocity controllers based on the trajectory errors.
-        direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1)
-        direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2)
+        direction_1, pwm_1 = self.status.velocity_controller_1.step(self.trajectory_error_1, self.trajectory_1)
+        direction_2, pwm_2 = self.status.velocity_controller_2.step(self.trajectory_error_2, self.trajectory_2)
 
         #Flipping the direction of motor 2 to match motor control conventions.
         direction_2 = 1 - direction_2

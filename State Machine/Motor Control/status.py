@@ -3,7 +3,7 @@ from machine import Pin
 from pyb import LED, Switch
 from biorobotics import AnalogIn, Encoder, SerialPC
 from motor import Motor
-from controller import PIDController, Controller
+from controller import PIDController, Controller, PIDController_vel
 from filter import filter
 import time as time
 
@@ -55,8 +55,8 @@ class Status(object):
         self.position_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=13.67, i_gain=1, d_gain=1.95)
         self.position_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=9.6, i_gain=1.0, d_gain=1.95)
 
-        self.velocity_controller_1 = PIDController(t_step=1 / Pins.ticker_frequency,  p_gain=70.062, i_gain=162.7089, d_gain=02.75)
-        self.velocity_controller_2 = PIDController(t_step=1 / Pins.ticker_frequency, p_gain=70.062, i_gain=162.7089, d_gain=02.75)
+        self.velocity_controller_1 = PIDController_vel(t_step=1 / Pins.ticker_frequency,  p_gain=70.062, i_gain=162.7089, d_gain=02.75, M_eff=0.0196, B_eff=0.07)
+        self.velocity_controller_2 = PIDController_vel(t_step=1 / Pins.ticker_frequency, p_gain=70.062, i_gain=162.7089, d_gain=02.75, M_eff = 0.15, B_eff = 0.45)
 
 
         #Setting up High-pass filters for all EMG signals
